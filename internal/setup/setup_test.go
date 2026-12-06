@@ -29,6 +29,7 @@ type fakeAPI struct {
 	bots     map[string]discord.User
 	guilds   []discord.Guild
 	members  map[string][]discord.Member
+	failing  map[string]bool
 	requests []string
 }
 
@@ -36,6 +37,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	f := &fakeAPI{
 		bots:    map[string]discord.User{token: {ID: botID, Username: "helper_bot"}},
 		members: map[string][]discord.Member{},
+		failing: map[string]bool{},
 	}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
@@ -54,6 +56,9 @@ func (f *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	switch {
+	case len(parts) > 1 && parts[0] == "guilds" && f.failing[parts[1]]:
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"Missing Access","code":50001}`))
 	case r.URL.Path == "/users/@me":
 		reply(w, bot)
 	case r.URL.Path == "/users/@me/guilds":

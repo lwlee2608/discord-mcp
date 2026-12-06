@@ -56,7 +56,8 @@ func AllowUser(ctx context.Context, opts AllowOptions) error {
 			members, err = client.SearchMembers(ctx, g.ID, query, searchLimit)
 		}
 		if err != nil {
-			return fmt.Errorf("server %s: %w", g.Name, err)
+			fmt.Fprintf(opts.Out, "! Could not search %s: %v\n", g.Name, err)
+			continue
 		}
 		for _, m := range members {
 			if !containsUser(found, m.User.ID) {
