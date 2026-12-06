@@ -21,6 +21,7 @@ const usage = `Usage:
   discord-mcp                          run the MCP server on stdio
   discord-mcp setup [--no-register]    save and check the bot token, print the invite link, and register with Claude Code
   discord-mcp allow user <name or id>  allow the agent to DM a member of the bot's servers
+  discord-mcp allow channel [id|#name] list the text channels in the bot's servers, or allow one
   discord-mcp status                   show the bot and whether it can reach each allowed contact
 `
 
@@ -36,6 +37,10 @@ func main() {
 	case len(args) > 2 && args[0] == "allow" && args[1] == "user":
 		run(func(ctx context.Context, dir string) error {
 			return setup.AllowUser(ctx, setup.AllowOptions{ConfigDir: dir, BaseURL: discord.DefaultBaseURL, Version: AppVersion, Out: os.Stdout, Query: strings.Join(args[2:], " ")})
+		})
+	case len(args) > 1 && args[0] == "allow" && args[1] == "channel":
+		run(func(ctx context.Context, dir string) error {
+			return setup.AllowChannel(ctx, setup.AllowOptions{ConfigDir: dir, BaseURL: discord.DefaultBaseURL, Version: AppVersion, Out: os.Stdout, Query: strings.Join(args[2:], " ")})
 		})
 	case len(args) == 1 && args[0] == "status":
 		run(func(ctx context.Context, dir string) error {

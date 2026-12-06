@@ -29,15 +29,17 @@ type fakeAPI struct {
 	bots     map[string]discord.User
 	guilds   []discord.Guild
 	members  map[string][]discord.Member
+	channels map[string][]discord.Channel
 	failing  map[string]bool
 	requests []string
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
 	f := &fakeAPI{
-		bots:    map[string]discord.User{token: {ID: botID, Username: "helper_bot"}},
-		members: map[string][]discord.Member{},
-		failing: map[string]bool{},
+		bots:     map[string]discord.User{token: {ID: botID, Username: "helper_bot"}},
+		members:  map[string][]discord.Member{},
+		channels: map[string][]discord.Channel{},
+		failing:  map[string]bool{},
 	}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
@@ -63,6 +65,8 @@ func (f *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 		reply(w, bot)
 	case r.URL.Path == "/users/@me/guilds":
 		reply(w, f.guilds)
+	case len(parts) == 3 && parts[0] == "guilds" && parts[2] == "channels":
+		reply(w, f.channels[parts[1]])
 	case len(parts) == 4 && parts[0] == "guilds" && parts[3] == "search":
 		q := strings.ToLower(r.URL.Query().Get("query"))
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))

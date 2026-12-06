@@ -56,8 +56,21 @@ type Member struct {
 	Nick string `json:"nick"`
 }
 
+const (
+	ChannelText         = 0
+	ChannelAnnouncement = 5
+)
+
 type Channel struct {
-	ID string `json:"id"`
+	ID       string `json:"id"`
+	Type     int    `json:"type"`
+	Name     string `json:"name"`
+	GuildID  string `json:"guild_id"`
+	Position int    `json:"position"`
+}
+
+func (c Channel) Text() bool {
+	return c.Type == ChannelText || c.Type == ChannelAnnouncement
 }
 
 type Message struct {
@@ -109,6 +122,11 @@ func (c *Client) SearchMembers(ctx context.Context, guildID, query string, limit
 func (c *Client) Member(ctx context.Context, guildID, userID string) (Member, error) {
 	var m Member
 	return m, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID), nil, &m)
+}
+
+func (c *Client) GuildChannels(ctx context.Context, guildID string) ([]Channel, error) {
+	var ch []Channel
+	return ch, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/channels", nil, &ch)
 }
 
 func (c *Client) OpenDM(ctx context.Context, userID string) (Channel, error) {

@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 2 · 6/14 tasks
+Active: 2 · 7/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
@@ -47,7 +47,7 @@ After `make build` and setup, the user asks Claude Code to DM a contact and the 
 ### Phase 2 — Read, react, and post in server channels
 The agent can read DMs with allowed people and allowed channels, react to a message, and post to a channel.
 **Blocked by:** 1
-- [ ] Add `discord-mcp allow channel`, listing the text channels the bot can see in each server for the user to pick (internal/setup)
+- [x] Add `discord-mcp allow channel`, listing the text channels the bot can see in each server for the user to pick (internal/setup)
 - [ ] Let `send_message` post to an allowed channel (internal/tools)
 - [ ] Add `read_messages` over allowed contacts and channels from channel history, oldest first, with id, sender, time, and text, and the untrusted-text line in its description (internal/tools)
 - [ ] Add `react_to_message` that adds one emoji, or removes it with the remove flag, in an allowed DM or channel (internal/tools)

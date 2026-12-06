@@ -24,8 +24,19 @@ func (u User) String() string {
 	return fmt.Sprintf("@%s (%s)", u.Username, u.ID)
 }
 
+type Channel struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Guild string `json:"guild"`
+}
+
+func (c Channel) String() string {
+	return fmt.Sprintf("#%s in %s (%s)", c.Name, c.Guild, c.ID)
+}
+
 type Config struct {
-	Users []User `json:"users"`
+	Users    []User    `json:"users"`
+	Channels []Channel `json:"channels,omitempty"`
 }
 
 func Dir() (string, error) {
@@ -82,6 +93,17 @@ func (c *Config) Add(u User) (added bool) {
 		}
 	}
 	c.Users = append(c.Users, u)
+	return true
+}
+
+func (c *Config) AddChannel(ch Channel) (added bool) {
+	for i, old := range c.Channels {
+		if old.ID == ch.ID {
+			c.Channels[i] = ch
+			return false
+		}
+	}
+	c.Channels = append(c.Channels, ch)
 	return true
 }
 
