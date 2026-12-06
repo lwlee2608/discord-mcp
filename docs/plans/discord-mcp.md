@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 1 · 2/14 tasks
+Active: 1 · 3/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
@@ -40,7 +40,7 @@ After `make build` and setup, the user asks Claude Code to DM a contact and the 
 - [x] Store and look up the bot token: env var, then keyring, then file; never print it (internal/secret)
 - [ ] Add `discord-mcp setup`: read and check the token, save it, print the invite link, register with Claude Code at user scope (cmd, internal/setup)
 - [ ] Add `discord-mcp allow user <name>` with member search across the bot's servers, and `discord-mcp status` showing the bot and each allowed target (internal/setup, internal/config)
-- [ ] Add a Discord REST client: required User-Agent, plain errors for "cannot DM this user" and rate limits (internal/discord)
+- [x] Add a Discord REST client: required User-Agent, plain errors for "cannot DM this user" and rate limits (internal/discord)
 - [ ] Add `send_message` to an allowed contact, rejecting other targets and text over 2000 characters (internal/tools)
 **Verify:** `go test ./... -run 'Token|Setup|Allow|Send'` against a fake Discord API: `allow user ali` with one match adds that user, and with two matches lists both and adds none; `send_message` to the allowed user opens a DM and posts the text; a target that is not allowed, an empty allowlist, and 2001 characters each return an error and post nothing; a 50007 response comes back as a plain "cannot DM" message; no test output contains the token.
 

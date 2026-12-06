@@ -1,0 +1,155 @@
+package discord
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	DefaultBaseURL = "https://discord.com/api/v10"
+	MaxContent     = 2000
+)
+
+type Client struct {
+	token     string
+	baseURL   string
+	userAgent string
+	http      *http.Client
+}
+
+func NewClient(token, baseURL, version string) *Client {
+	return &Client{
+		token:     token,
+		baseURL:   strings.TrimRight(baseURL, "/"),
+		userAgent: fmt.Sprintf("DiscordBot (https://github.com/lwlee2608/discord-mcp, %s)", version),
+		http: &http.Client{
+			Timeout: 15 * time.Second,
+			// A redirect to the same host would send the Authorization header again.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
+}
+
+type User struct {
+	ID         string `json:"id"`
+	Username   string `json:"username"`
+	GlobalName string `json:"global_name"`
+}
+
+type Guild struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type Member struct {
+	User User   `json:"user"`
+	Nick string `json:"nick"`
+}
+
+type Channel struct {
+	ID string `json:"id"`
+}
+
+type Message struct {
+	ID        string `json:"id"`
+	ChannelID string `json:"channel_id"`
+}
+
+type APIError struct {
+	Status     int
+	Code       int     `json:"code"`
+	Message    string  `json:"message"`
+	RetryAfter float64 `json:"retry_after"`
+}
+
+func (e *APIError) CannotDM() bool {
+	return e.Code == 50007 || e.Code == 50278
+}
+
+func (e *APIError) Error() string {
+	switch {
+	case e.CannotDM():
+		return "cannot DM this user: the bot must share a server with them, and their privacy settings must allow DMs from members of that server"
+	case e.Status == http.StatusTooManyRequests:
+		return fmt.Sprintf("Discord rate limit; retry in %.1f seconds", e.RetryAfter)
+	case e.Message != "":
+		return fmt.Sprintf("discord: %s (code %d, HTTP %d)", e.Message, e.Code, e.Status)
+	}
+	return fmt.Sprintf("discord: HTTP %d", e.Status)
+}
+
+func (c *Client) Me(ctx context.Context) (User, error) {
+	var u User
+	return u, c.do(ctx, http.MethodGet, "/users/@me", nil, &u)
+}
+
+func (c *Client) Guilds(ctx context.Context) ([]Guild, error) {
+	var g []Guild
+	return g, c.do(ctx, http.MethodGet, "/users/@me/guilds", nil, &g)
+}
+
+func (c *Client) SearchMembers(ctx context.Context, guildID, query string, limit int) ([]Member, error) {
+	q := url.Values{"query": {query}, "limit": {strconv.Itoa(limit)}}
+	var m []Member
+	return m, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/members/search?"+q.Encode(), nil, &m)
+}
+
+func (c *Client) Member(ctx context.Context, guildID, userID string) (Member, error) {
+	var m Member
+	return m, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID), nil, &m)
+}
+
+func (c *Client) OpenDM(ctx context.Context, userID string) (Channel, error) {
+	var ch Channel
+	return ch, c.do(ctx, http.MethodPost, "/users/@me/channels", map[string]string{"recipient_id": userID}, &ch)
+}
+
+func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Message, error) {
+	var m Message
+	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", map[string]string{"content": content}, &m)
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	var r io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		r = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, r)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bot "+c.token)
+	req.Header.Set("User-Agent", c.userAgent)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 {
+		apiErr := &APIError{}
+		_ = json.NewDecoder(resp.Body).Decode(apiErr)
+		apiErr.Status = resp.StatusCode
+		return apiErr
+	}
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("discord %s %s: unexpected response (HTTP %d)", method, strings.SplitN(path, "?", 2)[0], resp.StatusCode)
+	}
+	return nil
+}
