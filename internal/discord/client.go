@@ -74,8 +74,22 @@ func (c Channel) Text() bool {
 }
 
 type Message struct {
-	ID        string `json:"id"`
-	ChannelID string `json:"channel_id"`
+	ID           string            `json:"id"`
+	ChannelID    string            `json:"channel_id"`
+	Content      string            `json:"content"`
+	Timestamp    string            `json:"timestamp"`
+	Author       User              `json:"author"`
+	Attachments  []Attachment      `json:"attachments"`
+	Embeds       []json.RawMessage `json:"embeds"`
+	StickerItems []Sticker         `json:"sticker_items"`
+}
+
+type Attachment struct {
+	Filename string `json:"filename"`
+}
+
+type Sticker struct {
+	Name string `json:"name"`
 }
 
 type APIError struct {
@@ -147,6 +161,30 @@ func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Me
 	var m Message
 	body := outgoing{Content: content, AllowedMentions: allowedMentions{Parse: []string{}}}
 	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", body, &m)
+}
+
+const pageSize = 100
+
+func (c *Client) Messages(ctx context.Context, channelID string, count int) ([]Message, error) {
+	var all []Message
+	before := ""
+	for len(all) < count {
+		limit := min(count-len(all), pageSize)
+		q := url.Values{"limit": {strconv.Itoa(limit)}}
+		if before != "" {
+			q.Set("before", before)
+		}
+		var page []Message
+		if err := c.do(ctx, http.MethodGet, "/channels/"+url.PathEscape(channelID)+"/messages?"+q.Encode(), nil, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if len(page) < limit {
+			break
+		}
+		before = page[len(page)-1].ID
+	}
+	return all, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {

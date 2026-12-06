@@ -1,10 +1,15 @@
 package tools
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +18,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/lwlee2608/discord-mcp/internal/config"
+	"github.com/lwlee2608/discord-mcp/internal/discord"
 	"github.com/lwlee2608/discord-mcp/internal/secret"
 )
 
@@ -26,22 +32,38 @@ type fakeAPI struct {
 	srv      *httptest.Server
 	requests []string
 	failPost string
+	dms      map[string]string
+	history  map[string][]discord.Message
+	failRead map[string]bool
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
-	f := &fakeAPI{}
+	f := &fakeAPI{dms: map[string]string{}, history: map[string][]discord.Message{}, failRead: map[string]bool{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		body, _ := io.ReadAll(r.Body)
-		f.requests = append(f.requests, r.Method+" "+r.URL.EscapedPath()+" "+string(body))
+		line := r.Method + " " + r.URL.EscapedPath()
+		if r.URL.RawQuery != "" {
+			line += "?" + r.URL.RawQuery
+		}
+		f.requests = append(f.requests, line+" "+string(body))
 		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		switch {
 		case r.Header.Get("Authorization") != "Bot "+token:
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, `{"message":"401: Unauthorized","code":0}`)
 		case r.URL.Path == "/users/@me/channels":
-			_, _ = io.WriteString(w, `{"id":"777","type":1}`)
+			var in struct {
+				RecipientID string `json:"recipient_id"`
+			}
+			_ = json.Unmarshal(body, &in)
+			_, _ = io.WriteString(w, `{"id":"`+cmp.Or(f.dms[in.RecipientID], "777")+`","type":1}`)
+		case r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "channels" && f.failRead[parts[1]]:
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"message":"Missing Access","code":50001}`)
+		case r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "channels" && parts[2] == "messages":
+			_ = json.NewEncoder(w).Encode(f.page(parts[1], r.URL.Query()))
 		case len(parts) == 3 && parts[0] == "channels" && parts[2] == "messages" && f.failPost != "":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, f.failPost)
@@ -53,6 +75,16 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
+}
+
+func (f *fakeAPI) page(channelID string, q url.Values) []discord.Message {
+	all := f.history[channelID]
+	if before := q.Get("before"); before != "" {
+		i := slices.IndexFunc(all, func(m discord.Message) bool { return m.ID == before })
+		all = all[i+1:]
+	}
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	return all[:min(limit, len(all))]
 }
 
 func setup(t *testing.T, users ...config.User) (string, *fakeAPI) {
@@ -72,7 +104,7 @@ func setupConfig(t *testing.T, cfg config.Config) (string, *fakeAPI) {
 	return dir, newFakeAPI(t)
 }
 
-func connect(t *testing.T, dir, baseURL string) func(tool string, args map[string]any) *mcp.CallToolResult {
+func newSession(t *testing.T, dir, baseURL string) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	ct, st := mcp.NewInMemoryTransports()
@@ -84,8 +116,14 @@ func connect(t *testing.T, dir, baseURL string) func(tool string, args map[strin
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+func connect(t *testing.T, dir, baseURL string) func(tool string, args map[string]any) *mcp.CallToolResult {
+	t.Helper()
+	session := newSession(t, dir, baseURL)
 	return func(tool string, args map[string]any) *mcp.CallToolResult {
-		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+		res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: tool, Arguments: args})
 		if err != nil {
 			t.Fatal(err)
 		}
