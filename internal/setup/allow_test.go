@@ -101,20 +101,37 @@ func TestAllowUserSameUserInTwoServers(t *testing.T) {
 	}
 }
 
-func TestAllowUserSkipsFailingServer(t *testing.T) {
+func TestAllowUserIncompleteSearchAddsNone(t *testing.T) {
 	dir, f := withToken(t)
 	f.failing["900000000000000001"] = true
 	f.members["900000000000000002"] = []discord.Member{ali}
 
 	out, err := allow(t, dir, f, "ali")
-	if err != nil {
-		t.Fatal(err)
+	if err == nil || !strings.Contains(err.Error(), "search was incomplete") {
+		t.Fatalf("err = %v", err)
 	}
-	if !strings.Contains(out, "Could not search Home: discord: Missing Access") {
+	if !strings.Contains(out, "Could not search Home: discord: Missing Access") || !strings.Contains(out, aliID) {
 		t.Fatalf("out = %s", out)
+	}
+	if ids := allowed(t, dir); len(ids) != 0 {
+		t.Fatalf("allowed = %v", ids)
+	}
+
+	if _, err := allow(t, dir, f, aliID); err != nil {
+		t.Fatal(err)
 	}
 	if ids := allowed(t, dir); len(ids) != 1 || ids[0] != aliID {
 		t.Fatalf("allowed = %v", ids)
+	}
+}
+
+func TestAllowUserAllServersFail(t *testing.T) {
+	dir, f := withToken(t)
+	f.failing["900000000000000001"] = true
+	f.failing["900000000000000002"] = true
+
+	if _, err := allow(t, dir, f, "ali"); err == nil || !strings.Contains(err.Error(), "could not search any") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

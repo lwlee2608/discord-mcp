@@ -43,6 +43,7 @@ func AllowUser(ctx context.Context, opts AllowOptions) error {
 	}
 
 	var found []match
+	failed := 0
 	for _, g := range guilds {
 		var members []discord.Member
 		var err error
@@ -57,6 +58,7 @@ func AllowUser(ctx context.Context, opts AllowOptions) error {
 		}
 		if err != nil {
 			fmt.Fprintf(opts.Out, "! Could not search %s: %v\n", g.Name, err)
+			failed++
 			continue
 		}
 		for _, m := range members {
@@ -66,17 +68,22 @@ func AllowUser(ctx context.Context, opts AllowOptions) error {
 		}
 	}
 
-	switch len(found) {
-	case 0:
-		if discord.IsID(query) {
+	byID := discord.IsID(query)
+	switch {
+	case failed == len(guilds):
+		return fmt.Errorf("could not search any of @%s's servers; no contact added", bot.Username)
+	case len(found) == 0:
+		if byID {
 			return fmt.Errorf("no member of @%s's servers has id %s; the person must be in a server with the bot", bot.Username, query)
 		}
 		return fmt.Errorf("no member of @%s's servers matches %q; the search matches the start of a username or server nickname, not always the display name, so try the person's username or user ID (Developer Mode, then Copy User ID)", bot.Username, query)
-	case 1:
-	default:
+	case len(found) > 1 || failed > 0 && !byID:
 		fmt.Fprintf(opts.Out, "%d members match %q:\n", len(found), query)
 		for _, m := range found {
 			fmt.Fprintf(opts.Out, "  %s in %s\n", m.user(), m.guild)
+		}
+		if failed > 0 {
+			return errors.New("the search was incomplete, so another member may match; no contact added. Run discord-mcp allow user <id> with the person's id")
 		}
 		return errors.New("no contact added; run discord-mcp allow user <id> with one of the ids above")
 	}
