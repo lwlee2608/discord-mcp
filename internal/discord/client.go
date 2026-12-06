@@ -51,18 +51,69 @@ type Guild struct {
 	Name string `json:"name"`
 }
 
+const (
+	FlagGatewayMessageContent        = 1 << 18
+	FlagGatewayMessageContentLimited = 1 << 19
+)
+
+type Application struct {
+	ID    string `json:"id"`
+	Flags int    `json:"flags"`
+}
+
+func (a Application) MessageContent() bool {
+	return a.Flags&(FlagGatewayMessageContent|FlagGatewayMessageContentLimited) != 0
+}
+
 type Member struct {
 	User User   `json:"user"`
 	Nick string `json:"nick"`
 }
 
+const (
+	ChannelText         = 0
+	ChannelAnnouncement = 5
+)
+
 type Channel struct {
-	ID string `json:"id"`
+	ID       string `json:"id"`
+	Type     int    `json:"type"`
+	Name     string `json:"name"`
+	GuildID  string `json:"guild_id"`
+	Position int    `json:"position"`
 }
 
+func (c Channel) Text() bool {
+	return c.Type == ChannelText || c.Type == ChannelAnnouncement
+}
+
+const (
+	MessageDefault = 0
+	MessageReply   = 19
+)
+
 type Message struct {
-	ID        string `json:"id"`
-	ChannelID string `json:"channel_id"`
+	ID           string            `json:"id"`
+	Type         int               `json:"type"`
+	ChannelID    string            `json:"channel_id"`
+	Content      string            `json:"content"`
+	Timestamp    string            `json:"timestamp"`
+	Author       User              `json:"author"`
+	Attachments  []Attachment      `json:"attachments"`
+	Embeds       []json.RawMessage `json:"embeds"`
+	StickerItems []Sticker         `json:"sticker_items"`
+}
+
+func (m Message) System() bool {
+	return m.Type != MessageDefault && m.Type != MessageReply
+}
+
+type Attachment struct {
+	Filename string `json:"filename"`
+}
+
+type Sticker struct {
+	Name string `json:"name"`
 }
 
 type APIError struct {
@@ -95,6 +146,16 @@ func (c *Client) Me(ctx context.Context) (User, error) {
 	return u, c.do(ctx, http.MethodGet, "/users/@me", nil, &u)
 }
 
+func (c *Client) Application(ctx context.Context) (Application, error) {
+	var a Application
+	return a, c.do(ctx, http.MethodGet, "/applications/@me", nil, &a)
+}
+
+func (c *Client) Channel(ctx context.Context, channelID string) (Channel, error) {
+	var ch Channel
+	return ch, c.do(ctx, http.MethodGet, "/channels/"+url.PathEscape(channelID), nil, &ch)
+}
+
 func (c *Client) Guilds(ctx context.Context) ([]Guild, error) {
 	var g []Guild
 	return g, c.do(ctx, http.MethodGet, "/users/@me/guilds", nil, &g)
@@ -111,14 +172,61 @@ func (c *Client) Member(ctx context.Context, guildID, userID string) (Member, er
 	return m, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/members/"+url.PathEscape(userID), nil, &m)
 }
 
+func (c *Client) GuildChannels(ctx context.Context, guildID string) ([]Channel, error) {
+	var ch []Channel
+	return ch, c.do(ctx, http.MethodGet, "/guilds/"+url.PathEscape(guildID)+"/channels", nil, &ch)
+}
+
 func (c *Client) OpenDM(ctx context.Context, userID string) (Channel, error) {
 	var ch Channel
 	return ch, c.do(ctx, http.MethodPost, "/users/@me/channels", map[string]string{"recipient_id": userID}, &ch)
 }
 
+type outgoing struct {
+	Content         string          `json:"content"`
+	AllowedMentions allowedMentions `json:"allowed_mentions"`
+}
+
+type allowedMentions struct {
+	Parse []string `json:"parse"`
+}
+
 func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Message, error) {
 	var m Message
-	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", map[string]string{"content": content}, &m)
+	body := outgoing{Content: content, AllowedMentions: allowedMentions{Parse: []string{}}}
+	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", body, &m)
+}
+
+func (c *Client) React(ctx context.Context, channelID, messageID, emoji string, remove bool) error {
+	method := http.MethodPut
+	if remove {
+		method = http.MethodDelete
+	}
+	return c.do(ctx, method, "/channels/"+url.PathEscape(channelID)+"/messages/"+url.PathEscape(messageID)+"/reactions/"+url.PathEscape(emoji)+"/@me", nil, nil)
+}
+
+const pageSize = 100
+
+func (c *Client) Messages(ctx context.Context, channelID string, count int) ([]Message, error) {
+	var all []Message
+	before := ""
+	for len(all) < count {
+		limit := min(count-len(all), pageSize)
+		q := url.Values{"limit": {strconv.Itoa(limit)}}
+		if before != "" {
+			q.Set("before", before)
+		}
+		var page []Message
+		if err := c.do(ctx, http.MethodGet, "/channels/"+url.PathEscape(channelID)+"/messages?"+q.Encode(), nil, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		if len(page) < limit {
+			break
+		}
+		before = page[len(page)-1].ID
+	}
+	return all, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
@@ -154,6 +262,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 			apiErr.RetryAfter, _ = strconv.ParseFloat(resp.Header.Get("Retry-After"), 64)
 		}
 		return apiErr
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("discord %s %s: unexpected response (HTTP %d)", method, strings.SplitN(path, "?", 2)[0], resp.StatusCode)

@@ -20,7 +20,7 @@
 - **Stack** — scaffold with `genesis` (no fullstack, no HTTP) and copy telegram-mcp's layout: Go, official MCP Go SDK, direct Discord REST calls, no discordgo `agent`
 - **No gateway** — every tool and setup step uses REST only; reads fetch channel history on each call, with no local store `agent`
 - **Own names** — the env var, keyring service, config dir, and cache dir are all `discord-mcp` names; nothing is shared with telegram-mcp `agent`
-- **Add a channel** — `discord-mcp allow channel` lists the text channels the bot can see in each of its servers, and the user picks one `agent`
+- **Add a channel** — `discord-mcp allow channel` lists the text channels in each of the bot's servers; adding one checks that the bot can see it and refuses otherwise `agent`
 - **Invite** — setup prints the bot invite link with only View Channel, Send Messages, Read Message History, and Add Reactions `agent`
 - **Target argument** — the tools take one target: an allowed contact or channel, by name or ID; it is optional when only one target is allowed `agent`
 - **Long text** — text over Discord's 2000-character limit is rejected with a clear error, not split `agent`
@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 2 · 6/14 tasks
+Active: 2 · 11/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
@@ -47,11 +47,11 @@ After `make build` and setup, the user asks Claude Code to DM a contact and the 
 ### Phase 2 — Read, react, and post in server channels
 The agent can read DMs with allowed people and allowed channels, react to a message, and post to a channel.
 **Blocked by:** 1
-- [ ] Add `discord-mcp allow channel`, listing the text channels the bot can see in each server for the user to pick (internal/setup)
-- [ ] Let `send_message` post to an allowed channel (internal/tools)
-- [ ] Add `read_messages` over allowed contacts and channels from channel history, oldest first, with id, sender, time, and text, and the untrusted-text line in its description (internal/tools)
-- [ ] Add `react_to_message` that adds one emoji, or removes it with the remove flag, in an allowed DM or channel (internal/tools)
-- [ ] Show in status whether the Message Content intent is on (internal/setup)
+- [x] Add `discord-mcp allow channel`, listing the text channels the bot can see in each server for the user to pick (internal/setup)
+- [x] Let `send_message` post to an allowed channel (internal/tools)
+- [x] Add `read_messages` over allowed contacts and channels from channel history, oldest first, with id, sender, time, and text, and the untrusted-text line in its description (internal/tools)
+- [x] Add `react_to_message` that adds one emoji, or removes it with the remove flag, in an allowed DM or channel (internal/tools)
+- [x] Show in status whether the Message Content intent is on (internal/setup)
 **Verify:** `go test ./... -run 'Channel|Read|React|Status'` against a fake Discord API: `allow channel` lists two servers' channels and adds the picked one; a read with no target returns the allowed DM and channel messages merged oldest first, and nothing from a channel that is not allowed; a react call sends the URL-encoded emoji to add, and the remove flag deletes only that emoji; status reports the intent off when the app flags lack it.
 
 ### Phase 3 — Install as a Claude Code plugin

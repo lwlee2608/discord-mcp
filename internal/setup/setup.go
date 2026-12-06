@@ -71,7 +71,7 @@ func Run(ctx context.Context, opts Options) error {
 	if opts.Open != nil {
 		opts.Open(link)
 	}
-	fmt.Fprintln(opts.Out, "→ Then allow a contact: discord-mcp allow user <name>")
+	fmt.Fprintln(opts.Out, "→ Then allow a contact or a channel: discord-mcp allow user <name>, or discord-mcp allow channel")
 	return nil
 }
 

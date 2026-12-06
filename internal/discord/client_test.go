@@ -14,7 +14,12 @@ const token = "MTIzNDU2Nzg5MDEyMzQ1Njc4" + ".GfakeX." + "fake-test-token-not-rea
 
 func TestSendMessageHeadersAndBody(t *testing.T) {
 	var auth, agent, path string
-	var body map[string]string
+	var body struct {
+		Content         string `json:"content"`
+		AllowedMentions struct {
+			Parse *[]string `json:"parse"`
+		} `json:"allowed_mentions"`
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth, agent, path = r.Header.Get("Authorization"), r.Header.Get("User-Agent"), r.URL.Path
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -32,7 +37,10 @@ func TestSendMessageHeadersAndBody(t *testing.T) {
 	if agent != "DiscordBot (https://github.com/lwlee2608/discord-mcp, v1.2.3)" {
 		t.Errorf("User-Agent = %q", agent)
 	}
-	if path != "/channels/55/messages" || body["content"] != "hello" || msg.ID != "9" {
+	if p := body.AllowedMentions.Parse; p == nil || len(*p) != 0 {
+		t.Error("allowed_mentions does not stop all pings")
+	}
+	if path != "/channels/55/messages" || body.Content != "hello" || msg.ID != "9" {
 		t.Errorf("path = %q body = %v msg = %+v", path, body, msg)
 	}
 }

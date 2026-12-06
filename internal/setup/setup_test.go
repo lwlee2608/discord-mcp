@@ -29,15 +29,20 @@ type fakeAPI struct {
 	bots     map[string]discord.User
 	guilds   []discord.Guild
 	members  map[string][]discord.Member
+	channels map[string][]discord.Channel
 	failing  map[string]bool
+	hidden   map[string]bool
+	appFlags int
 	requests []string
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
 	f := &fakeAPI{
-		bots:    map[string]discord.User{token: {ID: botID, Username: "helper_bot"}},
-		members: map[string][]discord.Member{},
-		failing: map[string]bool{},
+		bots:     map[string]discord.User{token: {ID: botID, Username: "helper_bot"}},
+		members:  map[string][]discord.Member{},
+		channels: map[string][]discord.Channel{},
+		failing:  map[string]bool{},
+		hidden:   map[string]bool{},
 	}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
 	t.Cleanup(f.srv.Close)
@@ -61,8 +66,26 @@ func (f *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"message":"Missing Access","code":50001}`))
 	case r.URL.Path == "/users/@me":
 		reply(w, bot)
+	case r.URL.Path == "/applications/@me":
+		reply(w, discord.Application{ID: botID, Flags: f.appFlags})
+	case len(parts) == 2 && parts[0] == "channels" && f.hidden[parts[1]]:
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"Missing Access","code":50001}`))
+	case len(parts) == 2 && parts[0] == "channels":
+		for _, channels := range f.channels {
+			for _, c := range channels {
+				if c.ID == parts[1] {
+					reply(w, c)
+					return
+				}
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"message":"Unknown Channel","code":10003}`))
 	case r.URL.Path == "/users/@me/guilds":
 		reply(w, f.guilds)
+	case len(parts) == 3 && parts[0] == "guilds" && parts[2] == "channels":
+		reply(w, f.channels[parts[1]])
 	case len(parts) == 4 && parts[0] == "guilds" && parts[3] == "search":
 		q := strings.ToLower(r.URL.Query().Get("query"))
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
