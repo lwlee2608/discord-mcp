@@ -17,8 +17,9 @@ Tell the user each step in plain words, and wait for the user where a step says 
    - It says the bot "is in no server": go to step 3.
 2. Tell the user to create a dedicated bot, not one another program runs: in the [Discord Developer Portal](https://discord.com/developers/applications), choose New Application, open the Bot page, choose Reset Token, and copy the token to the clipboard. Wait until the user says it is copied.
 3. Run `<launcher> setup --no-register`. `--no-register` is required: the plugin already registers the server. It prints the bot as "Token valid: @<bot>" and an invite link, and on macOS or a Linux desktop it also opens the link. Report a "Bot changed" line to the user. Then tell the user to open the invite link and add the bot to a server that the user and each person to DM are in. The link gives the bot only View Channel, Send Messages, Read Message History, and Add Reactions. Wait until the user says the bot is in the server.
+   - Check that the "Token valid: @<bot>" name is the bot the user meant. If it is the old bot, setup used the stored token because the clipboard held none: see "Linux without a clipboard tool" below, or have the user copy the token again.
    - "Discord rejected the token": the token is wrong or was reset. The user resets it again, copies it, and you run this step again.
-   - "no bot token": the clipboard did not hold a token. The user copies it again, and you run this step again. A second failure on Linux means no clipboard tool is installed: the user installs xclip, xsel, or wl-clipboard, or runs `<launcher> setup --no-register` in their own terminal to get the hidden prompt.
+   - "no bot token": the clipboard did not hold a token. The user copies it again, and you run this step again. A second failure on Linux means no clipboard tool is installed: see "Linux without a clipboard tool" below.
 4. Tell the user to turn on the Message Content intent: on the Bot page in the Developer Portal, under Privileged Gateway Intents, turn on Message Content Intent and save. Without it, `read_messages` returns channel messages with no text. DMs do not need it.
 5. Ask the user who to DM and which channel to use, unless the user already said.
    - Contact: run `<launcher> allow user <name or id>`. The search matches the start of a username or server nickname. If it lists several members, show them to the user, then run it again with the id the user picks. If it finds none, ask the user for the person's username or user ID (Discord: User Settings > Advanced > Developer Mode, then right-click the person > Copy User ID).
@@ -27,6 +28,13 @@ Tell the user each step in plain words, and wait for the user where a step says 
    - "Cannot DM: ... shares no server": the person is in no server with the bot. The user invites the bot to a server the person is in, or invites the person.
    - "Cannot see": the bot was removed from the server or lost access to the channel.
 7. No restart is needed: the server reads the token and the allowlist on each call. Offer to send a test message with `send_message`, to read with `read_messages`, or to react with `react_to_message`.
+
+## Linux without a clipboard tool
+
+Setup reads the clipboard through xclip, xsel, or wl-clipboard. Without one, the clipboard is always empty, so setup keeps a stored token, even one Discord rejects, and shows a hidden prompt only when no token is stored and it runs in a terminal. Tell the user to do one of these:
+
+- Install xclip, xsel, or wl-clipboard, copy the token again, and you run step 3 again.
+- Remove the stored token: delete `~/.config/discord-mcp/token`, or the keyring entry with service `discord-mcp` and account `bot-token` (`secret-tool clear service discord-mcp username bot-token`). Then run `<launcher> setup --no-register` in the user's own terminal and paste the token at the hidden prompt.
 
 ## "cannot DM this user"
 
