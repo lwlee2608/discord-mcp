@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 3 · 11/14 tasks
+Active: 3 · 12/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
@@ -57,7 +57,7 @@ The agent can read DMs with allowed people and allowed channels, react to a mess
 ### Phase 3 — Install as a Claude Code plugin
 The user installs with one `claude plugin install` and runs the setup skill.
 **Blocked by:** 2
-- [ ] Add the plugin and marketplace manifests, a `--version` flag, and the launcher that downloads the release binary and checks its checksum (.claude-plugin, scripts, cmd)
+- [x] Add the plugin and marketplace manifests, a `--version` flag, and the launcher that downloads the release binary and checks its checksum (.claude-plugin, scripts, cmd)
 - [ ] Add the setup skill (token, invite, Message Content intent, allow user and channel, status), README, and REQUIREMENTS (skills, docs)
 - [ ] Add CI and release workflows that build the four platform binaries and checksums (.github)
 **Verify:** `claude plugin validate .` passes; after `make dist`, `DISCORD_MCP_RELEASE_URL=file://$PWD/dist scripts/discord-mcp --version` prints the version, and the same run with one byte changed in `dist/checksums.txt` exits with "checksum mismatch" and runs nothing.
