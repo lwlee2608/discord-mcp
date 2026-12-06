@@ -12,8 +12,8 @@ Tell the user each step in plain words, and wait for the user where a step says 
 1. Run `<launcher> status`. It is fast and changes nothing.
    - The user only asked to check: report the result, whatever it is, and stop. Offer setup when it does not end with "Ready."; run setup only after the user agrees.
    - It says there is no bot token, or the user wants another bot: go to step 2.
+   - It says the Message Content intent is off: do step 4 first, then continue with the next bullet that applies.
    - The token works and only a contact or channel is missing: go to step 5.
-   - It says the Message Content intent is off: do step 4.
    - It says the bot "is in no server": go to step 3.
 2. Tell the user to create a dedicated bot, not one another program runs: in the [Discord Developer Portal](https://discord.com/developers/applications), choose New Application, open the Bot page, choose Reset Token, and copy the token to the clipboard. Wait until the user says it is copied.
 3. Run `<launcher> setup --no-register`. `--no-register` is required: the plugin already registers the server. It prints the bot as "Token valid: @<bot>" and an invite link, and on macOS or a Linux desktop it also opens the link. Report a "Bot changed" line to the user. Then tell the user to open the invite link and add the bot to a server that the user and each person to DM are in. The link gives the bot only View Channel, Send Messages, Read Message History, and Add Reactions. Wait until the user says the bot is in the server.
