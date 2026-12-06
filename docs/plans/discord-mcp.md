@@ -31,14 +31,14 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 1 · 3/14 tasks
+Active: 1 · 4/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
 **Blocked by:** none
 - [x] Scaffold the repo with genesis in the existing directory, matching telegram-mcp's layout (repo root)
 - [x] Store and look up the bot token: env var, then keyring, then file; never print it (internal/secret)
-- [ ] Add `discord-mcp setup`: read and check the token, save it, print the invite link, register with Claude Code at user scope (cmd, internal/setup)
+- [x] Add `discord-mcp setup`: read and check the token, save it, print the invite link, register with Claude Code at user scope (cmd, internal/setup)
 - [ ] Add `discord-mcp allow user <name>` with member search across the bot's servers, and `discord-mcp status` showing the bot and each allowed target (internal/setup, internal/config)
 - [x] Add a Discord REST client: required User-Agent, plain errors for "cannot DM this user" and rate limits (internal/discord)
 - [ ] Add `send_message` to an allowed contact, rejecting other targets and text over 2000 characters (internal/tools)
