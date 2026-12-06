@@ -131,6 +131,9 @@ func TestAllowChannelIncompleteListingAddsNone(t *testing.T) {
 	if !strings.Contains(out, "Could not list the channels of Home") {
 		t.Fatalf("out = %s", out)
 	}
+	if _, err := allowChannel(t, dir, f, "#news"); err == nil || !strings.Contains(err.Error(), "listing was incomplete") {
+		t.Fatalf("err = %v", err)
+	}
 	if _, err := allowChannel(t, dir, f, workDev); err != nil {
 		t.Fatal(err)
 	}

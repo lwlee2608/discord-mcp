@@ -59,6 +59,8 @@ func AllowChannel(ctx context.Context, opts AllowOptions) error {
 		}
 	}
 	switch {
+	case len(found) == 0 && failed > 0:
+		return fmt.Errorf("no listed channel matches %q, but the listing was incomplete, so a channel in an unlisted server may match; no channel added. Run discord-mcp allow channel again once every server can be listed", query)
 	case len(found) == 0:
 		return fmt.Errorf("no text channel in @%s's servers matches %q; run discord-mcp allow channel to list them", bot.Username, query)
 	case len(found) > 1 || failed > 0 && !discord.IsID(query):
