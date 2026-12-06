@@ -20,7 +20,7 @@
 - **Stack** — scaffold with `genesis` (no fullstack, no HTTP) and copy telegram-mcp's layout: Go, official MCP Go SDK, direct Discord REST calls, no discordgo `agent`
 - **No gateway** — every tool and setup step uses REST only; reads fetch channel history on each call, with no local store `agent`
 - **Own names** — the env var, keyring service, config dir, and cache dir are all `discord-mcp` names; nothing is shared with telegram-mcp `agent`
-- **Add a channel** — `discord-mcp allow channel` lists the text channels the bot can see in each of its servers, and the user picks one `agent`
+- **Add a channel** — `discord-mcp allow channel` lists the text channels in each of the bot's servers; adding one checks that the bot can see it and refuses otherwise `agent`
 - **Invite** — setup prints the bot invite link with only View Channel, Send Messages, Read Message History, and Add Reactions `agent`
 - **Target argument** — the tools take one target: an allowed contact or channel, by name or ID; it is optional when only one target is allowed `agent`
 - **Long text** — text over Discord's 2000-character limit is rejected with a clear error, not split `agent`
