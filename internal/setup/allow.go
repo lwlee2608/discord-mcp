@@ -68,7 +68,10 @@ func AllowUser(ctx context.Context, opts AllowOptions) error {
 
 	switch len(found) {
 	case 0:
-		return fmt.Errorf("no member of @%s's servers matches %q; the person must be in a server with the bot", bot.Username, query)
+		if discord.IsID(query) {
+			return fmt.Errorf("no member of @%s's servers has id %s; the person must be in a server with the bot", bot.Username, query)
+		}
+		return fmt.Errorf("no member of @%s's servers matches %q; the search matches the start of a username or server nickname, not always the display name, so try the person's username or user ID (Developer Mode, then Copy User ID)", bot.Username, query)
 	case 1:
 	default:
 		fmt.Fprintf(opts.Out, "%d members match %q:\n", len(found), query)

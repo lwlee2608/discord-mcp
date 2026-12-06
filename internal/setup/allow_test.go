@@ -137,7 +137,7 @@ func TestAllowUserNoMatch(t *testing.T) {
 	dir, f := withToken(t)
 	f.members["900000000000000001"] = []discord.Member{bob}
 
-	if _, err := allow(t, dir, f, "ali"); err == nil || !strings.Contains(err.Error(), "no member") {
+	if _, err := allow(t, dir, f, "ali"); err == nil || !strings.Contains(err.Error(), "try the person's username or user ID") {
 		t.Fatalf("err = %v", err)
 	}
 }
