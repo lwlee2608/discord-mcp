@@ -16,6 +16,7 @@
 - **Reactions** — the tool adds one emoji, or removes that one emoji with a remove flag; the bot's other reactions stay
 - **pi package** — later, not in v1
 - **Demo** — user runs steps
+- **Build mode** — orchestrator; worker Opus 5.5 medium, reviewer Opus 5.5 high
 - **Stack** — scaffold with `genesis` (no fullstack, no HTTP) and copy telegram-mcp's layout: Go, official MCP Go SDK, direct Discord REST calls, no discordgo `agent`
 - **No gateway** — every tool and setup step uses REST only; reads fetch channel history on each call, with no local store `agent`
 - **Own names** — the env var, keyring service, config dir, and cache dir are all `discord-mcp` names; nothing is shared with telegram-mcp `agent`
