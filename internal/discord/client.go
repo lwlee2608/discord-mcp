@@ -80,6 +80,8 @@ func (e *APIError) Error() string {
 	switch {
 	case e.CannotDM():
 		return "cannot DM this user: the bot must share a server with them, and their privacy settings must allow DMs from members of that server"
+	case e.Status == http.StatusTooManyRequests && e.RetryAfter == 0:
+		return "Discord rate limit; retry later"
 	case e.Status == http.StatusTooManyRequests:
 		return fmt.Sprintf("Discord rate limit; retry in %.1f seconds", e.RetryAfter)
 	case e.Message != "":
@@ -148,6 +150,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		apiErr := &APIError{}
 		_ = json.NewDecoder(resp.Body).Decode(apiErr)
 		apiErr.Status = resp.StatusCode
+		if apiErr.RetryAfter == 0 {
+			apiErr.RetryAfter, _ = strconv.ParseFloat(resp.Header.Get("Retry-After"), 64)
+		}
 		return apiErr
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {

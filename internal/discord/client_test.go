@@ -40,17 +40,23 @@ func TestSendMessageHeadersAndBody(t *testing.T) {
 func TestSendErrors(t *testing.T) {
 	cases := []struct {
 		status int
+		retry  string
 		body   string
 		want   string
 	}{
-		{403, `{"code":50007,"message":"Cannot send messages to this user"}`, "cannot DM this user"},
-		{400, `{"code":50278,"message":"no mutual guilds"}`, "cannot DM this user"},
-		{429, `{"message":"You are being rate limited.","retry_after":1.5,"global":false}`, "retry in 1.5 seconds"},
-		{502, `<html>bad gateway</html>`, "HTTP 502"},
-		{404, `{"code":10013,"message":"Unknown User"}`, "Unknown User"},
+		{403, "", `{"code":50007,"message":"Cannot send messages to this user"}`, "cannot DM this user"},
+		{400, "", `{"code":50278,"message":"no mutual guilds"}`, "cannot DM this user"},
+		{429, "", `{"message":"You are being rate limited.","retry_after":1.5,"global":false}`, "retry in 1.5 seconds"},
+		{429, "3", `<html>Too Many Requests</html>`, "retry in 3.0 seconds"},
+		{429, "", `<html>Too Many Requests</html>`, "retry later"},
+		{502, "", `<html>bad gateway</html>`, "HTTP 502"},
+		{404, "", `{"code":10013,"message":"Unknown User"}`, "Unknown User"},
 	}
 	for _, tc := range cases {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if tc.retry != "" {
+				w.Header().Set("Retry-After", tc.retry)
+			}
 			w.WriteHeader(tc.status)
 			_, _ = io.WriteString(w, tc.body)
 		}))
