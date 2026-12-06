@@ -179,7 +179,11 @@ func read(ctx context.Context, client *discord.Client, targets []config.Target, 
 		}
 		for _, m := range page {
 			text := textOf(m)
-			if text == "" {
+			switch {
+			case text != "":
+			case m.System():
+				text = fmt.Sprintf("[system message, type %d]", m.Type)
+			default:
 				text = "[no text]"
 				noText = noText || t.Channel != nil
 			}

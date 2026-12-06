@@ -112,12 +112,21 @@ func TestReadPaginatesAndCaps(t *testing.T) {
 
 func TestReadNoTextNote(t *testing.T) {
 	dir, f := readSetup(t)
-	f.history[general.ID] = []discord.Message{msg("1004", "bob", "")}
+	join := msg("1003", "carol", "")
+	join.Type = 7
+	reply := msg("1004", "bob", "")
+	reply.Type = discord.MessageReply
+	f.history[general.ID] = []discord.Message{reply, join}
 	f.history["777"] = []discord.Message{msg("1005", "ali", "")}
 	call := connect(t, dir, f.srv.URL)
 
 	out := decodeRead(t, call, map[string]any{})
 	if !strings.Contains(out.Note, "Message Content intent may be off") || !strings.Contains(summary(out), "1004 @bob [no text]") {
+		t.Fatalf("out = %+v", out)
+	}
+
+	f.history[general.ID] = []discord.Message{join}
+	if out := decodeRead(t, call, map[string]any{"target": "#general"}); out.Note != "" || summary(out) != general.ID+" 1003 @carol [system message, type 7]" {
 		t.Fatalf("out = %+v", out)
 	}
 	if out := decodeRead(t, call, map[string]any{"target": "ali"}); out.Note != "" {

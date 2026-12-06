@@ -87,8 +87,14 @@ func (c Channel) Text() bool {
 	return c.Type == ChannelText || c.Type == ChannelAnnouncement
 }
 
+const (
+	MessageDefault = 0
+	MessageReply   = 19
+)
+
 type Message struct {
 	ID           string            `json:"id"`
+	Type         int               `json:"type"`
 	ChannelID    string            `json:"channel_id"`
 	Content      string            `json:"content"`
 	Timestamp    string            `json:"timestamp"`
@@ -96,6 +102,10 @@ type Message struct {
 	Attachments  []Attachment      `json:"attachments"`
 	Embeds       []json.RawMessage `json:"embeds"`
 	StickerItems []Sticker         `json:"sticker_items"`
+}
+
+func (m Message) System() bool {
+	return m.Type != MessageDefault && m.Type != MessageReply
 }
 
 type Attachment struct {
