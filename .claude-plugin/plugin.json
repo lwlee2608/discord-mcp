@@ -1,0 +1,13 @@
+{
+  "name": "discord-mcp",
+  "description": "Send, read, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels. Run /discord-mcp:discord-setup first.",
+  "version": "0.1.0",
+  "author": { "name": "lwlee2608" },
+  "repository": "https://github.com/lwlee2608/discord-mcp",
+  "keywords": ["discord", "mcp", "dm"],
+  "mcpServers": {
+    "discord": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/discord-mcp"
+    }
+  }
+}

@@ -23,6 +23,7 @@ const usage = `Usage:
   discord-mcp allow user <name or id>  allow the agent to DM a member of the bot's servers
   discord-mcp allow channel [id|#name] list the text channels in the bot's servers, or allow one
   discord-mcp status                   show the bot, the Message Content intent, and whether it can reach each allowed contact and channel
+  discord-mcp --version                print the version
 `
 
 func main() {
@@ -32,6 +33,8 @@ func main() {
 	switch {
 	case len(args) == 0:
 		serve()
+	case len(args) == 1 && args[0] == "--version":
+		fmt.Println(AppVersion)
 	case len(args) > 0 && args[0] == "setup":
 		runSetup(args[1:])
 	case len(args) > 2 && args[0] == "allow" && args[1] == "user":
