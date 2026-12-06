@@ -51,6 +51,20 @@ type Guild struct {
 	Name string `json:"name"`
 }
 
+const (
+	FlagGatewayMessageContent        = 1 << 18
+	FlagGatewayMessageContentLimited = 1 << 19
+)
+
+type Application struct {
+	ID    string `json:"id"`
+	Flags int    `json:"flags"`
+}
+
+func (a Application) MessageContent() bool {
+	return a.Flags&(FlagGatewayMessageContent|FlagGatewayMessageContentLimited) != 0
+}
+
 type Member struct {
 	User User   `json:"user"`
 	Nick string `json:"nick"`
@@ -120,6 +134,16 @@ func (e *APIError) Error() string {
 func (c *Client) Me(ctx context.Context) (User, error) {
 	var u User
 	return u, c.do(ctx, http.MethodGet, "/users/@me", nil, &u)
+}
+
+func (c *Client) Application(ctx context.Context) (Application, error) {
+	var a Application
+	return a, c.do(ctx, http.MethodGet, "/applications/@me", nil, &a)
+}
+
+func (c *Client) Channel(ctx context.Context, channelID string) (Channel, error) {
+	var ch Channel
+	return ch, c.do(ctx, http.MethodGet, "/channels/"+url.PathEscape(channelID), nil, &ch)
 }
 
 func (c *Client) Guilds(ctx context.Context) ([]Guild, error) {
