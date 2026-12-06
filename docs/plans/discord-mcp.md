@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 2 · 9/14 tasks
+Active: 2 · 10/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
@@ -50,7 +50,7 @@ The agent can read DMs with allowed people and allowed channels, react to a mess
 - [x] Add `discord-mcp allow channel`, listing the text channels the bot can see in each server for the user to pick (internal/setup)
 - [x] Let `send_message` post to an allowed channel (internal/tools)
 - [x] Add `read_messages` over allowed contacts and channels from channel history, oldest first, with id, sender, time, and text, and the untrusted-text line in its description (internal/tools)
-- [ ] Add `react_to_message` that adds one emoji, or removes it with the remove flag, in an allowed DM or channel (internal/tools)
+- [x] Add `react_to_message` that adds one emoji, or removes it with the remove flag, in an allowed DM or channel (internal/tools)
 - [ ] Show in status whether the Message Content intent is on (internal/setup)
 **Verify:** `go test ./... -run 'Channel|Read|React|Status'` against a fake Discord API: `allow channel` lists two servers' channels and adds the picked one; a read with no target returns the allowed DM and channel messages merged oldest first, and nothing from a channel that is not allowed; a react call sends the URL-encoded emoji to add, and the remove flag deletes only that emoji; status reports the intent off when the app flags lack it.
 

@@ -45,6 +45,21 @@ type ReadMessagesOutput struct {
 	Note     string        `json:"note,omitempty"`
 }
 
+type ReactInput struct {
+	Target    string `json:"target,omitempty" jsonschema:"target_id from read_messages: the allowed contact or channel the message is in; omit when only one target is allowed"`
+	MessageID string `json:"message_id" jsonschema:"id of the message, from read_messages"`
+	Emoji     string `json:"emoji" jsonschema:"one emoji: a unicode emoji such as 👍, or a custom server emoji as name:id"`
+	Remove    bool   `json:"remove,omitempty" jsonschema:"remove this emoji from the bot's reactions instead of adding it; the bot's other reactions stay"`
+}
+
+type ReactOutput struct {
+	ChannelID string `json:"channel_id"`
+	MessageID string `json:"message_id"`
+	Target    string `json:"target"`
+	Emoji     string `json:"emoji"`
+	Removed   bool   `json:"removed,omitempty"`
+}
+
 type SendMessageOutput struct {
 	MessageID string `json:"message_id"`
 	ChannelID string `json:"channel_id"`
@@ -109,7 +124,43 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		return nil, out, err
 	})
 
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "react_to_message",
+		Description: "Add one emoji reaction as the bot to a message, by the target_id and id read_messages gives, in a DM with an allowed contact or in an allowed channel; with remove, take that one emoji off and leave the bot's other reactions.",
+		Annotations: &mcp.ToolAnnotations{Title: "React to Discord message"},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReactInput) (*mcp.CallToolResult, ReactOutput, error) {
+		token, cfg, err := load(configDir)
+		if err != nil {
+			return nil, ReactOutput{}, err
+		}
+		target, err := cfg.Resolve(in.Target)
+		if err != nil {
+			return nil, ReactOutput{}, err
+		}
+		emoji := emojiOf(in.Emoji)
+		if emoji == "" || in.MessageID == "" {
+			return nil, ReactOutput{}, errors.New("message_id and emoji are required")
+		}
+		client := discord.NewClient(token, baseURL, version)
+		channelID, err := channelOf(ctx, client, target)
+		if err != nil {
+			return nil, ReactOutput{}, err
+		}
+		if err := client.React(ctx, channelID, in.MessageID, emoji, in.Remove); err != nil {
+			return nil, ReactOutput{}, err
+		}
+		return nil, ReactOutput{ChannelID: channelID, MessageID: in.MessageID, Target: target.String(), Emoji: emoji, Removed: in.Remove}, nil
+	})
+
 	return server
+}
+
+func emojiOf(s string) string {
+	s = strings.TrimSpace(s)
+	if inner, ok := strings.CutPrefix(s, "<"); ok && strings.HasSuffix(inner, ">") {
+		s = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSuffix(inner, ">"), "a:"), ":")
+	}
+	return s
 }
 
 func read(ctx context.Context, client *discord.Client, targets []config.Target, count int) (ReadMessagesOutput, error) {

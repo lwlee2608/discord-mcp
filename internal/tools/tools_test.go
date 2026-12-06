@@ -59,6 +59,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 			}
 			_ = json.Unmarshal(body, &in)
 			_, _ = io.WriteString(w, `{"id":"`+cmp.Or(f.dms[in.RecipientID], "777")+`","type":1}`)
+		case strings.Contains(r.URL.Path, "/reactions/"):
+			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "channels" && f.failRead[parts[1]]:
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `{"message":"Missing Access","code":50001}`)

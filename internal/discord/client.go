@@ -163,6 +163,14 @@ func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Me
 	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", body, &m)
 }
 
+func (c *Client) React(ctx context.Context, channelID, messageID, emoji string, remove bool) error {
+	method := http.MethodPut
+	if remove {
+		method = http.MethodDelete
+	}
+	return c.do(ctx, method, "/channels/"+url.PathEscape(channelID)+"/messages/"+url.PathEscape(messageID)+"/reactions/"+url.PathEscape(emoji)+"/@me", nil, nil)
+}
+
 const pageSize = 100
 
 func (c *Client) Messages(ctx context.Context, channelID string, count int) ([]Message, error) {
@@ -220,6 +228,9 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 			apiErr.RetryAfter, _ = strconv.ParseFloat(resp.Header.Get("Retry-After"), 64)
 		}
 		return apiErr
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
 		return fmt.Errorf("discord %s %s: unexpected response (HTTP %d)", method, strings.SplitN(path, "?", 2)[0], resp.StatusCode)
