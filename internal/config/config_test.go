@@ -34,7 +34,7 @@ func TestChannelAllowResolve(t *testing.T) {
 		{mixed, general.ID, general.ID, ""},
 		{mixed, "@ali", ali.ID, ""},
 		{mixed, "#ali", aliChannel.ID, ""},
-		{mixed, "ali", "", "#ali in Work (800000000000000002)"},
+		{mixed, "ali", "", "use an id: @ali Ali B (111111111111111111), #ali in Work (800000000000000002)"},
 		{mixed, "#random", "", "not allowed"},
 	}
 	for _, tc := range cases {

@@ -251,7 +251,7 @@ func TestChannelSendMessageRejects(t *testing.T) {
 	}{
 		{"not allowed channel", config.Config{Channels: []config.Channel{general}}, map[string]any{"target": "#random", "text": "hi"}, `"#random" is not allowed`},
 		{"not allowed channel id", config.Config{Channels: []config.Channel{general}}, map[string]any{"target": "800000000000000009", "text": "hi"}, "is not allowed"},
-		{"contact and channel share a name", config.Config{Users: []config.User{ali}, Channels: []config.Channel{aliChannel}}, map[string]any{"target": "ali", "text": "hi"}, "#ali in Work"},
+		{"contact and channel share a name", config.Config{Users: []config.User{ali}, Channels: []config.Channel{aliChannel}}, map[string]any{"target": "ali", "text": "hi"}, "use an id: @ali Ali B (" + aliID + "), #ali in Work"},
 		{"two targets, none named", config.Config{Users: []config.User{ali}, Channels: []config.Channel{general}}, map[string]any{"text": "hi"}, "target is required"},
 	}
 	for _, tc := range cases {

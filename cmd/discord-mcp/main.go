@@ -22,7 +22,7 @@ const usage = `Usage:
   discord-mcp setup [--no-register]    save and check the bot token, print the invite link, and register with Claude Code
   discord-mcp allow user <name or id>  allow the agent to DM a member of the bot's servers
   discord-mcp allow channel [id|#name] list the text channels in the bot's servers, or allow one
-  discord-mcp status                   show the bot and whether it can reach each allowed contact
+  discord-mcp status                   show the bot, the Message Content intent, and whether it can reach each allowed contact and channel
 `
 
 func main() {
