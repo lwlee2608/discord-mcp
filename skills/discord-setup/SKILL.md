@@ -11,7 +11,7 @@ Tell the user each step in plain words, and wait for the user where a step says 
 
 1. Run `<launcher> status`. It is fast and changes nothing.
    - The user only asked to check: report the result, whatever it is, and stop. Offer setup when it does not end with "Ready."; run setup only after the user agrees.
-   - It says there is no bot token, or the user wants another bot: go to step 2.
+   - It says there is no bot token, or fails with HTTP 401 (Discord rejects the stored token), or the user wants another bot: go to step 2.
    - It says the Message Content intent is off: do step 4 first, then continue with the next bullet that applies.
    - The token works and only a contact or channel is missing: go to step 5.
    - It says the bot "is in no server": go to step 3.
