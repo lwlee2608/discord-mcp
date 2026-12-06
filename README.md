@@ -37,7 +37,7 @@ First create a dedicated bot: in the [Discord Developer Portal](https://discord.
 
 `discord-mcp setup`:
 
-- reads the token from the clipboard (or the stored token, or a hidden prompt in a terminal), checks it with Discord, and never prints it. On Linux, the clipboard needs xclip, xsel, or wl-clipboard. Without one, setup keeps a stored token, so to replace it, delete the stored token (`~/.config/discord-mcp/token`, or the keyring entry with service `discord-mcp` and account `bot-token`), then run setup in a terminal;
+- reads the token from the clipboard (or the stored token, or a hidden prompt in a terminal), checks it with Discord, and never prints it. On Linux, the clipboard needs xclip, xsel, or wl-clipboard. Without one, setup keeps a stored token, so to replace it, delete the stored token that `discord-mcp status` names after "token in", or both (the keyring entry with service `discord-mcp` and account `bot-token`, and `~/.config/discord-mcp/token`), then run setup in a terminal;
 - saves the token to the system keyring (macOS Keychain, Linux Secret Service), or to `~/.config/discord-mcp/token` (mode 0600) when no keyring is available;
 - prints the invite link and opens it in the browser when it can. The link gives the bot only View Channel, Send Messages, Read Message History, and Add Reactions. Invite the bot to a server that you and each person to DM are in.
 

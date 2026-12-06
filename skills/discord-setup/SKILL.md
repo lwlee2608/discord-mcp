@@ -34,7 +34,7 @@ Tell the user each step in plain words, and wait for the user where a step says 
 Setup reads the clipboard through xclip, xsel, or wl-clipboard. Without one, the clipboard is always empty, so setup keeps a stored token, even one Discord rejects, and shows a hidden prompt only when no token is stored and it runs in a terminal. Tell the user to do one of these:
 
 - Install xclip, xsel, or wl-clipboard, copy the token again, and you run step 3 again.
-- Remove the stored token: delete `~/.config/discord-mcp/token`, or the keyring entry with service `discord-mcp` and account `bot-token` (`secret-tool clear service discord-mcp username bot-token`). Then run `<launcher> setup --no-register` in the user's own terminal and paste the token at the hidden prompt.
+- Remove the stored token: delete the one that `<launcher> status` names after "token in", or both: the keyring entry with service `discord-mcp` and account `bot-token` (`secret-tool clear service discord-mcp username bot-token`), and `~/.config/discord-mcp/token`. Then run `<launcher> setup --no-register` in the user's own terminal and paste the token at the hidden prompt.
 
 ## "cannot DM this user"
 
