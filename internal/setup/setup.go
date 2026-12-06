@@ -98,8 +98,5 @@ func readToken(opts Options, stored string) (string, error) {
 	if token == "" {
 		return "", errors.New("no bot token; copy it from the Discord Developer Portal (Bot > Reset Token), then run setup again")
 	}
-	if !secret.Valid(token) {
-		return "", errors.New("that is not a Discord bot token; copy it again from the Developer Portal (Bot > Reset Token)")
-	}
 	return token, nil
 }

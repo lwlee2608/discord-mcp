@@ -143,16 +143,22 @@ func TestSetupRejectedTokenNotSaved(t *testing.T) {
 	noLeak(t, out.String(), err.Error())
 }
 
-func TestSetupInvalidTokenShape(t *testing.T) {
+func TestSetupTokenShapeOnlyFiltersClipboard(t *testing.T) {
 	dir := isolate(t)
 	f := newFakeAPI(t)
+	odd := "odd-shaped-" + secretPart
+	f.bots[odd] = discord.User{ID: botID, Username: "helper_bot"}
 	var out bytes.Buffer
 	err := Run(context.Background(), Options{
 		ConfigDir: dir, BaseURL: f.srv.URL, Version: "test", Out: &out,
 		Clipboard: func() string { return "not a token" },
-		Prompt:    func() (string, error) { return "123456:AAH-abcdefghijklmnopqrstuvwxyz_0123", nil },
+		Prompt:    func() (string, error) { return odd, nil },
 	})
-	if err == nil || !strings.Contains(err.Error(), "not a Discord bot token") || len(f.requests) != 0 {
-		t.Fatalf("err = %v, requests = %v", err, f.requests)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if got, _ := (secret.Store{Dir: dir}).LoadStored(); got != odd {
+		t.Fatal("prompted token not saved")
+	}
+	noLeak(t, out.String())
 }
