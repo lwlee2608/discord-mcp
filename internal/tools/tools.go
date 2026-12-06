@@ -137,9 +137,12 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		if err != nil {
 			return nil, ReactOutput{}, err
 		}
+		if !discord.IsID(in.MessageID) {
+			return nil, ReactOutput{}, fmt.Errorf("message_id %q is not a Discord message id; use an id from read_messages", in.MessageID)
+		}
 		emoji := emojiOf(in.Emoji)
-		if emoji == "" || in.MessageID == "" {
-			return nil, ReactOutput{}, errors.New("message_id and emoji are required")
+		if emoji == "" {
+			return nil, ReactOutput{}, errors.New("emoji is required")
 		}
 		client := discord.NewClient(token, baseURL, version)
 		channelID, err := channelOf(ctx, client, target)
