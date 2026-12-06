@@ -31,7 +31,7 @@
 - **Publishing** — creating the GitHub repo, pushing, releasing, and listing the plugin are rollout steps the user approves; the agent does none of them unasked `agent`
 
 ## Progress
-Active: 3 · 14/14 tasks
+Active: demo · 14/14 tasks
 
 ### Phase 1 — DM an allowed person from Claude Code
 After `make build` and setup, the user asks Claude Code to DM a contact and the message arrives.
