@@ -69,3 +69,6 @@ User runs steps, with the real dedicated bot, after the user approves creating t
 3. Ask Claude Code to DM the person; the person replies; ask Claude Code to read the DM and react 👍 to the reply, then remove the 👍.
 4. Ask Claude Code to post in the channel, read the channel, and react to a message there.
 5. Ask Claude Code to DM someone who is not allowed; it refuses.
+
+## Notes
+- Follow-up: in a terminal, setup should prompt when the clipboard has no token even if one is stored (Enter keeps it), so a Linux user without a clipboard tool can replace a token.
