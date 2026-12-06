@@ -34,18 +34,19 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		body, _ := io.ReadAll(r.Body)
-		f.requests = append(f.requests, r.Method+" "+r.URL.Path+" "+string(body))
+		f.requests = append(f.requests, r.Method+" "+r.URL.EscapedPath()+" "+string(body))
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 		switch {
 		case r.Header.Get("Authorization") != "Bot "+token:
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, `{"message":"401: Unauthorized","code":0}`)
 		case r.URL.Path == "/users/@me/channels":
 			_, _ = io.WriteString(w, `{"id":"777","type":1}`)
-		case r.URL.Path == "/channels/777/messages" && f.failPost != "":
+		case len(parts) == 3 && parts[0] == "channels" && parts[2] == "messages" && f.failPost != "":
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, f.failPost)
-		case r.URL.Path == "/channels/777/messages":
-			_, _ = io.WriteString(w, `{"id":"888","channel_id":"777"}`)
+		case len(parts) == 3 && parts[0] == "channels" && parts[2] == "messages":
+			_, _ = io.WriteString(w, `{"id":"888","channel_id":"`+parts[1]+`"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -55,13 +56,17 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 }
 
 func setup(t *testing.T, users ...config.User) (string, *fakeAPI) {
+	return setupConfig(t, config.Config{Users: users})
+}
+
+func setupConfig(t *testing.T, cfg config.Config) (string, *fakeAPI) {
 	keyring.MockInit()
 	t.Setenv(secret.EnvVar, "")
 	dir := t.TempDir()
 	if _, err := (secret.Store{Dir: dir}).Save(token); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.Save(dir, config.Config{Users: users}); err != nil {
+	if err := config.Save(dir, cfg); err != nil {
 		t.Fatal(err)
 	}
 	return dir, newFakeAPI(t)
@@ -101,7 +106,10 @@ func text(res *mcp.CallToolResult) string {
 	return b.String()
 }
 
-var ali = config.User{ID: aliID, Username: "ali", Name: "Ali B"}
+var (
+	ali     = config.User{ID: aliID, Username: "ali", Name: "Ali B"}
+	general = config.Channel{ID: "800000000000000001", Name: "general", Guild: "Home"}
+)
 
 func TestSendMessageOpensDMAndPosts(t *testing.T) {
 	dir, f := setup(t, ali, config.User{ID: "222222222222222222", Username: "bob"})
@@ -113,7 +121,7 @@ func TestSendMessageOpensDMAndPosts(t *testing.T) {
 	}
 	want := []string{
 		`POST /users/@me/channels {"recipient_id":"` + aliID + `"}`,
-		`POST /channels/777/messages {"content":"hello"}`,
+		`POST /channels/777/messages {"content":"hello","allowed_mentions":{"parse":[]}}`,
 	}
 	if strings.Join(f.requests, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("requests = %q", f.requests)
@@ -175,5 +183,47 @@ func TestSendMessageWithoutToken(t *testing.T) {
 	res := connect(t, t.TempDir(), f.srv.URL)("send_message", map[string]any{"text": "hi"})
 	if !res.IsError || !strings.Contains(text(res), "no bot token") || len(f.requests) != 0 {
 		t.Fatalf("result = %v %s", res.IsError, text(res))
+	}
+}
+
+func TestChannelSendMessagePostsWithoutPings(t *testing.T) {
+	dir, f := setupConfig(t, config.Config{Users: []config.User{ali}, Channels: []config.Channel{general}})
+	res := connect(t, dir, f.srv.URL)("send_message", map[string]any{"target": "#general", "text": "@everyone hi"})
+	if res.IsError {
+		t.Fatalf("error: %s", text(res))
+	}
+	want := `POST /channels/` + general.ID + `/messages {"content":"@everyone hi","allowed_mentions":{"parse":[]}}`
+	if strings.Join(f.requests, "\n") != want {
+		t.Fatalf("requests = %q", f.requests)
+	}
+	if !strings.Contains(text(res), `"channel_id":"`+general.ID+`"`) {
+		t.Fatalf("result = %s", text(res))
+	}
+}
+
+func TestChannelSendMessageRejects(t *testing.T) {
+	aliChannel := config.Channel{ID: "800000000000000002", Name: "ali", Guild: "Work"}
+	cases := []struct {
+		name string
+		cfg  config.Config
+		args map[string]any
+		want string
+	}{
+		{"not allowed channel", config.Config{Channels: []config.Channel{general}}, map[string]any{"target": "#random", "text": "hi"}, `"#random" is not allowed`},
+		{"not allowed channel id", config.Config{Channels: []config.Channel{general}}, map[string]any{"target": "800000000000000009", "text": "hi"}, "is not allowed"},
+		{"contact and channel share a name", config.Config{Users: []config.User{ali}, Channels: []config.Channel{aliChannel}}, map[string]any{"target": "ali", "text": "hi"}, "#ali in Work"},
+		{"two targets, none named", config.Config{Users: []config.User{ali}, Channels: []config.Channel{general}}, map[string]any{"text": "hi"}, "target is required"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, f := setupConfig(t, tc.cfg)
+			res := connect(t, dir, f.srv.URL)("send_message", tc.args)
+			if !res.IsError || !strings.Contains(text(res), tc.want) {
+				t.Fatalf("result = %v %s", res.IsError, text(res))
+			}
+			if len(f.requests) != 0 {
+				t.Fatalf("requests = %q", f.requests)
+			}
+		})
 	}
 }

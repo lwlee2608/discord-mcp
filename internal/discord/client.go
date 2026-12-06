@@ -134,9 +134,19 @@ func (c *Client) OpenDM(ctx context.Context, userID string) (Channel, error) {
 	return ch, c.do(ctx, http.MethodPost, "/users/@me/channels", map[string]string{"recipient_id": userID}, &ch)
 }
 
+type outgoing struct {
+	Content         string          `json:"content"`
+	AllowedMentions allowedMentions `json:"allowed_mentions"`
+}
+
+type allowedMentions struct {
+	Parse []string `json:"parse"`
+}
+
 func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Message, error) {
 	var m Message
-	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", map[string]string{"content": content}, &m)
+	body := outgoing{Content: content, AllowedMentions: allowedMentions{Parse: []string{}}}
+	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", body, &m)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {

@@ -107,37 +107,74 @@ func (c *Config) AddChannel(ch Channel) (added bool) {
 	return true
 }
 
-func (c Config) Resolve(target string) (User, error) {
-	if len(c.Users) == 0 {
-		return User{}, errors.New("no allowed contacts; run `discord-mcp allow user <name>`")
+type Target struct {
+	User    *User
+	Channel *Channel
+}
+
+func (t Target) ID() string {
+	if t.User != nil {
+		return t.User.ID
+	}
+	return t.Channel.ID
+}
+
+func (t Target) String() string {
+	if t.User != nil {
+		return t.User.String()
+	}
+	return t.Channel.String()
+}
+
+func (t Target) matches(s string) bool {
+	if u := t.User; u != nil {
+		return s == u.ID || strings.EqualFold(strings.TrimPrefix(s, "@"), u.Username) || u.Name != "" && strings.EqualFold(s, u.Name)
+	}
+	return s == t.Channel.ID || strings.EqualFold(strings.TrimPrefix(s, "#"), t.Channel.Name)
+}
+
+func (c Config) Targets() []Target {
+	var all []Target
+	for i := range c.Users {
+		all = append(all, Target{User: &c.Users[i]})
+	}
+	for i := range c.Channels {
+		all = append(all, Target{Channel: &c.Channels[i]})
+	}
+	return all
+}
+
+func (c Config) Resolve(target string) (Target, error) {
+	all := c.Targets()
+	if len(all) == 0 {
+		return Target{}, errors.New("no allowed contacts or channels; run `discord-mcp allow user <name>` or `discord-mcp allow channel`")
 	}
 	if target == "" {
-		if len(c.Users) == 1 {
-			return c.Users[0], nil
+		if len(all) == 1 {
+			return all[0], nil
 		}
-		return User{}, fmt.Errorf("target is required; allowed: %s", c.list())
+		return Target{}, fmt.Errorf("target is required; allowed: %s", list(all))
 	}
 
-	name := strings.TrimPrefix(target, "@")
-	var found []User
-	for _, u := range c.Users {
-		if target == u.ID || strings.EqualFold(name, u.Username) || u.Name != "" && strings.EqualFold(target, u.Name) {
-			found = append(found, u)
+	var found []Target
+	for _, t := range all {
+		if t.matches(target) {
+			found = append(found, t)
 		}
 	}
 	switch len(found) {
 	case 1:
 		return found[0], nil
 	case 0:
-		return User{}, fmt.Errorf("%q is not allowed; allowed: %s", target, c.list())
+		return Target{}, fmt.Errorf("%q is not allowed; allowed: %s", target, list(all))
 	}
-	return User{}, fmt.Errorf("%q matches more than one contact; use an id: %s", target, c.list())
+	return Target{}, fmt.Errorf("%q matches more than one allowed target; use an id: %s", target, list(found))
 }
 
-func (c Config) list() string {
-	names := make([]string, len(c.Users))
-	for i, u := range c.Users {
-		names[i] = u.String()
+func list(targets []Target) string {
+	names := make([]string, len(targets))
+	for i, t := range targets {
+		names[i] = t.String()
 	}
 	return strings.Join(names, ", ")
 }
