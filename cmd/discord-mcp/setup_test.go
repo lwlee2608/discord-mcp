@@ -40,11 +40,11 @@ func TestSetupSameBinary(t *testing.T) {
 	t.Setenv("PATH", dir)
 
 	for cmd, want := range map[string]bool{
-		bin:                     true,
-		link:                    true,
+		bin:                    true,
+		link:                   true,
 		"discord-mcp":          true,
 		"/old/bin/discord-mcp": false,
-		"":                      false,
+		"":                     false,
 	} {
 		if got := sameBinary(cmd, bin); got != want {
 			t.Errorf("sameBinary(%q) = %v", cmd, got)

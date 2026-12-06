@@ -13,6 +13,7 @@ import (
 	"github.com/atotto/clipboard"
 	"golang.org/x/term"
 
+	"github.com/lwlee2608/discord-mcp/internal/config"
 	"github.com/lwlee2608/discord-mcp/internal/discord"
 	"github.com/lwlee2608/discord-mcp/internal/secret"
 	"github.com/lwlee2608/discord-mcp/internal/setup"
@@ -37,7 +38,7 @@ func runSetup(args []string) {
 }
 
 func doSetup(noRegister bool) error {
-	dir, err := configDir()
+	dir, err := config.Dir()
 	if err != nil {
 		return err
 	}
@@ -64,17 +65,6 @@ func doSetup(noRegister bool) error {
 		return nil
 	}
 	return register()
-}
-
-func configDir() (string, error) {
-	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "discord-mcp"), nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".config", "discord-mcp"), nil
 }
 
 func readClipboard() string {

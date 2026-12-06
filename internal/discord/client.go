@@ -2,12 +2,14 @@ package discord
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -152,4 +154,14 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		return fmt.Errorf("discord %s %s: unexpected response (HTTP %d)", method, strings.SplitN(path, "?", 2)[0], resp.StatusCode)
 	}
 	return nil
+}
+
+var idPattern = regexp.MustCompile(`^[0-9]{17,20}$`)
+
+func IsID(s string) bool {
+	return idPattern.MatchString(s)
+}
+
+func (m Member) Name() string {
+	return cmp.Or(m.Nick, m.User.GlobalName, m.User.Username)
 }
