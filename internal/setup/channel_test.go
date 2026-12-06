@@ -62,7 +62,7 @@ func TestAllowChannelListsTwoServers(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "  #general in Home (" + homeGeneral + ")\n  #news in Home (" + homeNews + ")\n  #general in Work (" + workGeneral + ")\n  #dev in Work (" + workDev + ")\n"
-	if !strings.Contains(out, want) || strings.Contains(out, "voice") {
+	if !strings.Contains(out, want) || strings.Contains(out, "voice") || !strings.Contains(out, "Some may be hidden from the bot") {
 		t.Fatalf("out = %s", out)
 	}
 	if ids := allowedChannels(t, dir); len(ids) != 0 {
@@ -135,6 +135,18 @@ func TestAllowChannelIncompleteListingAddsNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ids := allowedChannels(t, dir); len(ids) != 1 || ids[0] != workDev {
+		t.Fatalf("allowed = %v", ids)
+	}
+}
+
+func TestAllowChannelHiddenFromBotAddsNone(t *testing.T) {
+	dir, f := withChannels(t)
+	f.hidden[workDev] = true
+
+	if _, err := allowChannel(t, dir, f, "#dev"); err == nil || !strings.Contains(err.Error(), "cannot see #dev; give it View Channel there") {
+		t.Fatalf("err = %v", err)
+	}
+	if ids := allowedChannels(t, dir); len(ids) != 0 {
 		t.Fatalf("allowed = %v", ids)
 	}
 }

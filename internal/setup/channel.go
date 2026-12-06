@@ -46,6 +46,7 @@ func AllowChannel(ctx context.Context, opts AllowOptions) error {
 		}
 		fmt.Fprintf(opts.Out, "Text channels in @%s's servers:\n", bot.Username)
 		printChannels(opts.Out, all)
+		fmt.Fprintln(opts.Out, "Some may be hidden from the bot; allow channel checks that it can see the one picked.")
 		fmt.Fprintln(opts.Out, "→ Allow one: discord-mcp allow channel <id or #name>")
 		return nil
 	}
@@ -67,6 +68,12 @@ func AllowChannel(ctx context.Context, opts AllowOptions) error {
 			return errors.New("the listing was incomplete, so another channel may match; no channel added. Run discord-mcp allow channel <id> with the channel's id")
 		}
 		return errors.New("no channel added; run discord-mcp allow channel <id> with one of the ids above")
+	}
+
+	if _, err := client.Channel(ctx, found[0].ID); hidden(err) {
+		return fmt.Errorf("@%s cannot see #%s; give it View Channel there, then run allow channel again", bot.Username, found[0].Name)
+	} else if err != nil {
+		return err
 	}
 
 	cfg, err := config.Load(opts.ConfigDir)
