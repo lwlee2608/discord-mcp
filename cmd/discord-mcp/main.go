@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -32,9 +33,9 @@ func main() {
 		serve()
 	case len(args) > 0 && args[0] == "setup":
 		runSetup(args[1:])
-	case len(args) == 3 && args[0] == "allow" && args[1] == "user":
+	case len(args) > 2 && args[0] == "allow" && args[1] == "user":
 		run(func(ctx context.Context, dir string) error {
-			return setup.AllowUser(ctx, setup.AllowOptions{ConfigDir: dir, BaseURL: discord.DefaultBaseURL, Version: AppVersion, Out: os.Stdout, Query: args[2]})
+			return setup.AllowUser(ctx, setup.AllowOptions{ConfigDir: dir, BaseURL: discord.DefaultBaseURL, Version: AppVersion, Out: os.Stdout, Query: strings.Join(args[2:], " ")})
 		})
 	case len(args) == 1 && args[0] == "status":
 		run(func(ctx context.Context, dir string) error {
