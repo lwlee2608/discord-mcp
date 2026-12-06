@@ -6,7 +6,7 @@
 
 ## Decisions
 - **Interview depth** — key decisions only
-- **Plan location** — plan file in the new repo; it has no GitHub remote yet
+- **Plan location** — plan file at `docs/plans/discord-mcp.md` in the new repo
 - **Intent** — parity with telegram-mcp for contacts who are on Discord
 - **Location** — new standalone repo at `/Volumes/Dev/src/github/lwlee2608/discord-mcp`; not inside discordbot
 - **Bot** — a new dedicated bot, not one discordbot runs
