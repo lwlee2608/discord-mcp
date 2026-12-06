@@ -1,0 +1,96 @@
+package discord
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+const token = "MTIzNDU2Nzg5MDEyMzQ1Njc4" + ".GfakeX." + "fake-test-token-not-real-0000000"
+
+func TestSendMessageHeadersAndBody(t *testing.T) {
+	var auth, agent, path string
+	var body map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth, agent, path = r.Header.Get("Authorization"), r.Header.Get("User-Agent"), r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = io.WriteString(w, `{"id":"9","channel_id":"55"}`)
+	}))
+	defer srv.Close()
+
+	msg, err := NewClient(token, srv.URL, "v1.2.3").SendMessage(context.Background(), "55", "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auth != "Bot "+token {
+		t.Error("Authorization header is not the bot token")
+	}
+	if agent != "DiscordBot (https://github.com/lwlee2608/discord-mcp, v1.2.3)" {
+		t.Errorf("User-Agent = %q", agent)
+	}
+	if path != "/channels/55/messages" || body["content"] != "hello" || msg.ID != "9" {
+		t.Errorf("path = %q body = %v msg = %+v", path, body, msg)
+	}
+}
+
+func TestSendErrors(t *testing.T) {
+	cases := []struct {
+		status int
+		retry  string
+		body   string
+		want   string
+	}{
+		{403, "", `{"code":50007,"message":"Cannot send messages to this user"}`, "cannot DM this user"},
+		{400, "", `{"code":50278,"message":"no mutual guilds"}`, "cannot DM this user"},
+		{429, "", `{"message":"You are being rate limited.","retry_after":1.5,"global":false}`, "retry in 1.5 seconds"},
+		{429, "3", `<html>Too Many Requests</html>`, "retry in 3.0 seconds"},
+		{429, "", `<html>Too Many Requests</html>`, "retry later"},
+		{502, "", `<html>bad gateway</html>`, "HTTP 502"},
+		{404, "", `{"code":10013,"message":"Unknown User"}`, "Unknown User"},
+	}
+	for _, tc := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if tc.retry != "" {
+				w.Header().Set("Retry-After", tc.retry)
+			}
+			w.WriteHeader(tc.status)
+			_, _ = io.WriteString(w, tc.body)
+		}))
+		_, err := NewClient(token, srv.URL, "test").OpenDM(context.Background(), "1")
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%d: err = %v, want %q", tc.status, err, tc.want)
+		}
+	}
+}
+
+func TestSendDoesNotLeakToken(t *testing.T) {
+	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	closed.Close()
+	var redirected bool
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { redirected = true }))
+	defer target.Close()
+	redirect := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusTemporaryRedirect))
+	defer redirect.Close()
+
+	for _, tc := range []struct{ token, url string }{
+		{token, closed.URL},
+		{token + "\n", closed.URL},
+		{token, redirect.URL},
+	} {
+		_, err := NewClient(tc.token, tc.url, "test").SendMessage(context.Background(), "1", "hi")
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		if strings.Contains(err.Error(), "fake-test-token") {
+			t.Fatal("token leaked in error")
+		}
+	}
+	if redirected {
+		t.Fatal("followed a redirect with the token")
+	}
+}

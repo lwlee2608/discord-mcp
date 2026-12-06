@@ -1,0 +1,179 @@
+package tools
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/zalando/go-keyring"
+
+	"github.com/lwlee2608/discord-mcp/internal/config"
+	"github.com/lwlee2608/discord-mcp/internal/secret"
+)
+
+const (
+	token = "MTIzNDU2Nzg5MDEyMzQ1Njc4" + ".GfakeX." + "fake-test-token-not-real-0000000"
+	aliID = "111111111111111111"
+)
+
+type fakeAPI struct {
+	mu       sync.Mutex
+	srv      *httptest.Server
+	requests []string
+	failPost string
+}
+
+func newFakeAPI(t *testing.T) *fakeAPI {
+	f := &fakeAPI{}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		body, _ := io.ReadAll(r.Body)
+		f.requests = append(f.requests, r.Method+" "+r.URL.Path+" "+string(body))
+		switch {
+		case r.Header.Get("Authorization") != "Bot "+token:
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"message":"401: Unauthorized","code":0}`)
+		case r.URL.Path == "/users/@me/channels":
+			_, _ = io.WriteString(w, `{"id":"777","type":1}`)
+		case r.URL.Path == "/channels/777/messages" && f.failPost != "":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, f.failPost)
+		case r.URL.Path == "/channels/777/messages":
+			_, _ = io.WriteString(w, `{"id":"888","channel_id":"777"}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func setup(t *testing.T, users ...config.User) (string, *fakeAPI) {
+	keyring.MockInit()
+	t.Setenv(secret.EnvVar, "")
+	dir := t.TempDir()
+	if _, err := (secret.Store{Dir: dir}).Save(token); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.Save(dir, config.Config{Users: users}); err != nil {
+		t.Fatal(err)
+	}
+	return dir, newFakeAPI(t)
+}
+
+func connect(t *testing.T, dir, baseURL string) func(tool string, args map[string]any) *mcp.CallToolResult {
+	t.Helper()
+	ctx := context.Background()
+	ct, st := mcp.NewInMemoryTransports()
+	if _, err := NewServer(dir, baseURL, "test").Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	return func(tool string, args map[string]any) *mcp.CallToolResult {
+		res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(text(res), "fake-test-token") {
+			t.Fatal("token leaked into the tool result")
+		}
+		return res
+	}
+}
+
+func text(res *mcp.CallToolResult) string {
+	var b strings.Builder
+	for _, c := range res.Content {
+		if tc, ok := c.(*mcp.TextContent); ok {
+			b.WriteString(tc.Text)
+		}
+	}
+	return b.String()
+}
+
+var ali = config.User{ID: aliID, Username: "ali", Name: "Ali B"}
+
+func TestSendMessageOpensDMAndPosts(t *testing.T) {
+	dir, f := setup(t, ali, config.User{ID: "222222222222222222", Username: "bob"})
+	call := connect(t, dir, f.srv.URL)
+
+	res := call("send_message", map[string]any{"target": "ali", "text": "hello"})
+	if res.IsError {
+		t.Fatalf("error: %s", text(res))
+	}
+	want := []string{
+		`POST /users/@me/channels {"recipient_id":"` + aliID + `"}`,
+		`POST /channels/777/messages {"content":"hello"}`,
+	}
+	if strings.Join(f.requests, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("requests = %q", f.requests)
+	}
+	if !strings.Contains(text(res), `"message_id":"888"`) {
+		t.Fatalf("result = %s", text(res))
+	}
+}
+
+func TestSendMessageMaxLength(t *testing.T) {
+	dir, f := setup(t, ali)
+	res := connect(t, dir, f.srv.URL)("send_message", map[string]any{"text": strings.Repeat("é", 2000)})
+	if res.IsError || len(f.requests) != 2 {
+		t.Fatalf("result = %s, requests = %d", text(res), len(f.requests))
+	}
+}
+
+func TestSendMessageRejects(t *testing.T) {
+	cases := []struct {
+		name  string
+		users []config.User
+		args  map[string]any
+		want  string
+	}{
+		{"not allowed", []config.User{ali}, map[string]any{"target": "bob", "text": "hi"}, `"bob" is not allowed`},
+		{"not allowed id", []config.User{ali}, map[string]any{"target": "222222222222222222", "text": "hi"}, "is not allowed"},
+		{"empty allowlist", nil, map[string]any{"target": "ali", "text": "hi"}, "no allowed contacts"},
+		{"empty allowlist, no target", nil, map[string]any{"text": "hi"}, "no allowed contacts"},
+		{"2001 characters", []config.User{ali}, map[string]any{"text": strings.Repeat("a", 2001)}, "text is 2001 characters"},
+		{"empty text", []config.User{ali}, map[string]any{"text": ""}, "text is 0 characters"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, f := setup(t, tc.users...)
+			res := connect(t, dir, f.srv.URL)("send_message", tc.args)
+			if !res.IsError || !strings.Contains(text(res), tc.want) {
+				t.Fatalf("result = %v %s", res.IsError, text(res))
+			}
+			if len(f.requests) != 0 {
+				t.Fatalf("requests = %q", f.requests)
+			}
+		})
+	}
+}
+
+func TestSendMessageCannotDM(t *testing.T) {
+	dir, f := setup(t, ali)
+	f.failPost = `{"message":"Cannot send messages to this user","code":50007}`
+	res := connect(t, dir, f.srv.URL)("send_message", map[string]any{"text": "hi"})
+	if !res.IsError || !strings.HasPrefix(text(res), "cannot DM this user:") {
+		t.Fatalf("result = %v %s", res.IsError, text(res))
+	}
+}
+
+func TestSendMessageWithoutToken(t *testing.T) {
+	keyring.MockInit()
+	t.Setenv(secret.EnvVar, "")
+	f := newFakeAPI(t)
+	res := connect(t, t.TempDir(), f.srv.URL)("send_message", map[string]any{"text": "hi"})
+	if !res.IsError || !strings.Contains(text(res), "no bot token") || len(f.requests) != 0 {
+		t.Fatalf("result = %v %s", res.IsError, text(res))
+	}
+}
