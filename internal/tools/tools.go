@@ -24,14 +24,14 @@ const (
 type SendMessageInput struct {
 	Target   string   `json:"target,omitempty" jsonschema:"allowed contact (username, display name, or user id) or allowed channel (#name or channel id); omit when only one target is allowed"`
 	Text     string   `json:"text" jsonschema:"plain text to send, max 2000 characters"`
-	Mentions []string `json:"mentions,omitempty" jsonschema:"server members to ping in a channel, by exact username, display name, or user id; each @name in text becomes a ping, and a name not in text is pinged at the start. Only these people are pinged; @everyone, @here, and roles never are"`
+	Mentions []string `json:"mentions,omitempty" jsonschema:"server members to ping in a channel, by exact username, server nickname, or user id; each @name in text becomes a ping, and a name not in text is pinged at the start. Only these people are pinged; @everyone, @here, and roles never are"`
 }
 
 type EditMessageInput struct {
 	Target    string   `json:"target,omitempty" jsonschema:"target_id from read_messages: the allowed contact or channel the message is in; omit when only one target is allowed"`
 	MessageID string   `json:"message_id" jsonschema:"id of the bot's own message, from read_messages or send_message"`
 	Text      string   `json:"text" jsonschema:"new plain text that replaces the old, max 2000 characters"`
-	Mentions  []string `json:"mentions,omitempty" jsonschema:"server members to tag in a channel, by exact username, display name, or user id; each @name in text becomes a tag, and a name not in text is tagged at the start. Discord sends no notification for a tag added by an edit"`
+	Mentions  []string `json:"mentions,omitempty" jsonschema:"server members to tag in a channel, by exact username, server nickname, or user id; each @name in text becomes a tag, and a name not in text is tagged at the start. Discord sends no notification for a tag added by an edit"`
 }
 
 type ReadMessagesInput struct {
