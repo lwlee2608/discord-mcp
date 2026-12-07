@@ -16,7 +16,7 @@ A self-built MCP server that lets Claude Code send, read, and react to Discord m
 - Account: a new dedicated Discord bot, not one another program runs. REST only, no gateway connection.
 - Language: Go, with the official MCP Go SDK and direct Discord REST calls.
 - Install as a Claude Code plugin or with `go install`. Support macOS and Linux. The plugin downloads release binaries and checks the checksum.
-- `discord-mcp setup`: read the token (clipboard, stored, or hidden prompt), check it, store it in the system keyring (file fallback), and print the invite link with only View Channel, Send Messages, Read Message History, and Add Reactions. Register with Claude Code (user scope) unless run by the plugin.
+- `discord-mcp setup`: read the token (clipboard, stored, or hidden prompt), check it, store it in the system keyring (file fallback), and print the invite link with only View Channel, Send Messages, Attach Files, Read Message History, and Add Reactions. Register with Claude Code (user scope) unless run by the plugin.
 - `discord-mcp allow user <name|id>`: search members of the bot's servers; add one match, or list several for the user to pick by id.
 - `discord-mcp allow channel [id|#name]`: list the text channels in the bot's servers, or add one after checking the bot can see it.
 - `discord-mcp status`: show the bot, whether the Message Content intent is on, and whether the bot can reach each allowed contact and channel, without changes.
