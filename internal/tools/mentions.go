@@ -78,7 +78,7 @@ func tag(text string, aliases []alias) (string, map[string]bool) {
 	for i, a := range aliases {
 		quoted[i] = regexp.QuoteMeta(a.name)
 	}
-	re := regexp.MustCompile(`(?i)@(` + strings.Join(quoted, "|") + `)(?:[^\w.]|\.(?:\s|$)|$)`)
+	re := regexp.MustCompile(`(?i)@(` + strings.Join(quoted, "|") + `)(?:[^\p{L}\p{N}_.]|\.(?:\s|$)|$)`)
 	placed := map[string]bool{}
 	var out strings.Builder
 	last := 0
