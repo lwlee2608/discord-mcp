@@ -1,0 +1,14 @@
+{
+  "name": "discord-mcp",
+  "owner": {
+    "name": "lwlee2608"
+  },
+  "plugins": [
+    {
+      "name": "discord-mcp",
+      "source": "./",
+      "description": "Send, read, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels."
+    }
+  ],
+  "description": "discord-mcp plugin: send, read, and react to Discord messages through your own bot"
+}
