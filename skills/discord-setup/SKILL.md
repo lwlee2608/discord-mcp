@@ -1,6 +1,6 @@
 ---
 name: discord-setup
-description: Set up discord-mcp or check it - save the Discord bot token, invite the bot to a server, turn on the Message Content intent, and allow a person to DM or a channel to post to and read. Use when the user asks to set up, configure, check, or fix Discord messaging, to add a contact or a channel, when read_messages returns channel messages with no text, or when send_message, read_messages, or react_to_message fails with "no bot token", "no allowed contacts or channels", "not allowed", "cannot DM this user", or a Discord error.
+description: Set up discord-mcp or check it - save the Discord bot token, invite the bot to a server, turn on the Message Content intent, and allow a person to DM or a channel to post to and read. Use when the user asks to set up, configure, check, or fix Discord messaging, to add a contact or a channel, when read_messages returns channel messages with no text, or when send_message, read_messages, edit_message, or react_to_message fails with "no bot token", "no allowed contacts or channels", "not allowed", "cannot DM this user", or a Discord error.
 ---
 
 # Discord setup

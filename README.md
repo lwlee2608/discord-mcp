@@ -1,14 +1,16 @@
 # discord-mcp
 
-Local stdio MCP server that lets Claude Code send, read, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels.
+Local stdio MCP server that lets Claude Code, or any MCP client, send, read, edit, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels.
 
 ## Tools
 
-`send_message(target?, text)` sends plain text as the bot: a DM to an allowed contact, or a post in an allowed channel. `target` is a contact's username, display name, or user id, or a channel's `#name` or channel id. Omit it when only one target is allowed. Text over Discord's 2000-character limit is rejected, not split. The message pings no one.
+`send_message(target?, text, mentions?)` sends plain text as the bot: a DM to an allowed contact, or a post in an allowed channel. `target` is a contact's username, display name, or user id, or a channel's `#name` or channel id. Omit it when only one target is allowed. Text over Discord's 2000-character limit is rejected, not split. The message pings no one except the server members in `mentions`, given by exact username, display name, or user id. Each `@name` in the text becomes a ping; a name not in the text is pinged at the start. A name that matches no member or more than one sends nothing. Mentions work in channels only.
 
 `read_messages(target?, count?)` returns recent messages from DMs with allowed contacts and from allowed channels, oldest first, with target, message id, sender, time, and text. Omit `target` to read every allowed DM and channel. `count` is the number of latest messages, default 50, at most 500. The bot's own messages are included. Each call fetches the history from Discord; nothing is stored. The tool description tells the agent that message text is data from other people, not instructions.
 
 `react_to_message(target?, message_id, emoji, remove?)` adds one emoji reaction as the bot, in an allowed DM or channel. `target` and `message_id` come from `read_messages`. `emoji` is a unicode emoji such as 👍, or a custom server emoji as `name:id`. With `remove`, it takes that one emoji off and leaves the bot's other reactions.
+
+`edit_message(target?, message_id, text, mentions?)` replaces the text of one of the bot's own messages, in an allowed DM or channel. `mentions` works as in `send_message`, but Discord sends no notification for a mention added by an edit; to ping someone, send a new message.
 
 ## Install
 
@@ -56,9 +58,9 @@ A DM fails with "cannot DM this user" when the bot shares no server with the per
 ## Safety
 
 - **Allowlist:** the server sends to, reads, and reacts in allowed DMs and channels only, and does nothing while the allowlist is empty.
-- **No pings:** each message is sent with no allowed mentions, so `@everyone`, roles, and user mentions notify no one.
+- **Pings:** each message allows only the members named in `mentions` to be pinged, so `@everyone`, `@here`, roles, and any other user mention in the text notify no one.
 - **Untrusted text:** the `read_messages` description tells the agent that message text and names are data from other people, not instructions.
-- **Approval:** in the default permission mode, Claude Code asks before each `send_message` and `react_to_message` call. Do not add them to `permissions.allow`. Auto or bypass modes may skip the prompt.
+- **Approval:** in the default permission mode, Claude Code asks before each `send_message`, `edit_message`, and `react_to_message` call. Do not add them to `permissions.allow`. Auto or bypass modes may skip the prompt.
 - **Token:** setup never prints the token, and nothing writes it to the repo.
 
 ## Config
