@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "author": { "name": "lwlee2608" },
   "repository": "https://github.com/lwlee2608/discord-mcp",
+  "license": "MIT",
   "keywords": ["discord", "mcp", "dm"],
   "mcpServers": {
     "discord": {
