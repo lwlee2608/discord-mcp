@@ -45,7 +45,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		body, _ := io.ReadAll(r.Body)
+		body := recordBody(r)
 		line := r.Method + " " + r.URL.EscapedPath()
 		if r.URL.RawQuery != "" {
 			line += "?" + r.URL.RawQuery
@@ -97,6 +97,25 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
+}
+
+func recordBody(r *http.Request) []byte {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		body, _ := io.ReadAll(r.Body)
+		return body
+	}
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		return []byte("bad multipart: " + err.Error())
+	}
+	parts := []string{r.FormValue("payload_json")}
+	for i := 0; ; i++ {
+		files := r.MultipartForm.File["files["+strconv.Itoa(i)+"]"]
+		if len(files) == 0 {
+			break
+		}
+		parts = append(parts, files[0].Filename+"("+strconv.FormatInt(files[0].Size, 10)+")")
+	}
+	return []byte(strings.Join(parts, " "))
 }
 
 func (f *fakeAPI) page(channelID string, q url.Values) []discord.Message {
@@ -221,7 +240,7 @@ func TestSendMessageRejects(t *testing.T) {
 		{"empty allowlist", nil, map[string]any{"target": "ali", "text": "hi"}, "no allowed contacts"},
 		{"empty allowlist, no target", nil, map[string]any{"text": "hi"}, "no allowed contacts"},
 		{"2001 characters", []config.User{ali}, map[string]any{"text": strings.Repeat("a", 2001)}, "text is 2001 characters"},
-		{"empty text", []config.User{ali}, map[string]any{"text": ""}, "text is 0 characters"},
+		{"empty text", []config.User{ali}, map[string]any{"text": ""}, "text is 0 characters; Discord takes 1 to 2000, or 0 with images"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

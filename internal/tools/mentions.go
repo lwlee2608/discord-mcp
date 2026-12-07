@@ -67,7 +67,7 @@ func mention(ctx context.Context, client *discord.Client, t config.Target, chann
 		}
 	}
 	if len(lead) > 0 {
-		text = strings.Join(lead, " ") + " " + text
+		text = strings.TrimSpace(strings.Join(lead, " ") + " " + text)
 	}
 	return text, ids, pinged, nil
 }

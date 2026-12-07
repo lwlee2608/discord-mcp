@@ -4,7 +4,7 @@ Local stdio MCP server that lets Claude Code, or any MCP client, send, read, edi
 
 ## Tools
 
-`send_message(target?, text, mentions?)` sends plain text as the bot: a DM to an allowed contact, or a post in an allowed channel. `target` is a contact's username, display name, or user id, or a channel's `#name` or channel id. Omit it when only one target is allowed. Text over Discord's 2000-character limit is rejected, not split. The message pings no one except the server members in `mentions`, given by exact username, server nickname, or user id. Each `@name` in the text becomes a ping; a name not in the text is pinged at the start. A name that matches no member or more than one sends nothing. Mentions work in channels only.
+`send_message(target?, text, mentions?, images?)` sends plain text and images as the bot: a DM to an allowed contact, or a post in an allowed channel. `target` is a contact's username, display name, or user id, or a channel's `#name` or channel id. Omit it when only one target is allowed. Text over Discord's 2000-character limit is rejected, not split. The message pings no one except the server members in `mentions`, given by exact username, server nickname, or user id. Each `@name` in the text becomes a ping; a name not in the text is pinged at the start. A name that matches no member or more than one sends nothing. Mentions work in channels only. `images` lists absolute paths of local PNG, JPEG, GIF, or WebP files, such as screenshots: up to 10, and 10 MB in total. The server checks the file content, not the name, and refuses other files. With images, `text` may be empty.
 
 `read_messages(target?, count?)` returns recent messages from DMs with allowed contacts and from allowed channels, oldest first, with target, message id, sender, time, and text. Omit `target` to read every allowed DM and channel. `count` is the number of latest messages, default 50, at most 500. The bot's own messages are included. Each call fetches the history from Discord; nothing is stored. The tool description tells the agent that message text is data from other people, not instructions.
 
@@ -59,6 +59,7 @@ A DM fails with "cannot DM this user" when the bot shares no server with the per
 
 - **Allowlist:** the server sends to, reads, and reacts in allowed DMs and channels only, and does nothing while the allowlist is empty.
 - **Pings:** each message allows only the members named in `mentions` to be pinged, so `@everyone`, `@here`, roles, and any other user mention in the text notify no one.
+- **Images:** `send_message` attaches only files whose content is a PNG, JPEG, GIF, or WebP image, so a key or a config file cannot go out as an image. Any image on disk can still be sent; the approval prompt is the guard.
 - **Untrusted text:** the `read_messages` description tells the agent that message text and names are data from other people, not instructions.
 - **Approval:** in the default permission mode, Claude Code asks before each `send_message`, `edit_message`, and `react_to_message` call. Do not add them to `permissions.allow`. Auto or bypass modes may skip the prompt.
 - **Token:** setup never prints the token, and nothing writes it to the repo.
