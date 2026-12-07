@@ -66,8 +66,10 @@ func mention(ctx context.Context, client *discord.Client, t config.Target, chann
 			lead = append(lead, "<@"+id+">")
 		}
 	}
-	if len(lead) > 0 {
-		text = strings.TrimSpace(strings.Join(lead, " ") + " " + text)
+	if len(lead) > 0 && text == "" {
+		text = strings.Join(lead, " ")
+	} else if len(lead) > 0 {
+		text = strings.Join(lead, " ") + " " + text
 	}
 	return text, ids, pinged, nil
 }

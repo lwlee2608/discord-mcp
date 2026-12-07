@@ -49,6 +49,7 @@ func TestSendMessageMentions(t *testing.T) {
 		{"sentence period", "thanks @tboon.", []string{"tboon"}, "thanks <@" + tboonID + ">.", tboonID},
 		{"raw tag by id", "hi <@" + tboonID + "> there", []string{tboonID}, "hi <@" + tboonID + "> there", tboonID},
 		{"id in text", "hi @" + tboonID, []string{tboonID}, "hi <@" + tboonID + ">", tboonID},
+		{"trailing newline kept", "done\n", []string{"tboon"}, "<@" + tboonID + "> done\\n", tboonID},
 		{"email stays text", "mail x@tboon_", []string{"tboon"}, "<@" + tboonID + "> mail x@tboon_", tboonID},
 	}
 	for _, tc := range cases {
