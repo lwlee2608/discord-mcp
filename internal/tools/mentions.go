@@ -8,12 +8,16 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lwlee2608/discord-mcp/internal/config"
 	"github.com/lwlee2608/discord-mcp/internal/discord"
 )
 
 const memberSearchLimit = 100
+
+type alias struct{ name, id string }
 
 func mention(ctx context.Context, client *discord.Client, t config.Target, channelID, text string, names []string) (string, []string, []string, error) {
 	if len(names) == 0 {
@@ -26,7 +30,14 @@ func mention(ctx context.Context, client *discord.Client, t config.Target, chann
 	if err != nil {
 		return "", nil, nil, err
 	}
-	var ids, pinged, lead []string
+	var ids, pinged []string
+	var resolved []discord.Member
+	var aliases []alias
+	add := func(name, id string) {
+		if name != "" && !slices.ContainsFunc(aliases, func(a alias) bool { return strings.EqualFold(a.name, name) }) {
+			aliases = append(aliases, alias{name, id})
+		}
+	}
 	for _, name := range names {
 		name = strings.TrimPrefix(strings.TrimSpace(name), "@")
 		if name == "" || strings.EqualFold(name, "everyone") || strings.EqualFold(name, "here") {
@@ -36,23 +47,24 @@ func mention(ctx context.Context, client *discord.Client, t config.Target, chann
 		if err != nil {
 			return "", nil, nil, err
 		}
-		if slices.Contains(ids, m.User.ID) {
-			continue
+		add(name, m.User.ID)
+		if !slices.Contains(ids, m.User.ID) {
+			ids = append(ids, m.User.ID)
+			pinged = append(pinged, "@"+m.User.Username)
+			resolved = append(resolved, m)
 		}
-		tag := "<@" + m.User.ID + ">"
-		replaced := false
-		for _, alias := range aliases(name, m) {
-			re := regexp.MustCompile(`(?i)@` + regexp.QuoteMeta(alias) + `([^\w.]|$)`)
-			if re.MatchString(text) {
-				text = re.ReplaceAllString(text, tag+"${1}")
-				replaced = true
-			}
+	}
+	for _, m := range resolved {
+		for _, s := range []string{m.User.Username, m.Nick, m.User.GlobalName} {
+			add(s, m.User.ID)
 		}
-		if !replaced {
-			lead = append(lead, tag)
+	}
+	text, placed := tag(text, aliases)
+	var lead []string
+	for _, id := range ids {
+		if !placed[id] && !strings.Contains(text, "<@"+id+">") && !strings.Contains(text, "<@!"+id+">") {
+			lead = append(lead, "<@"+id+">")
 		}
-		ids = append(ids, m.User.ID)
-		pinged = append(pinged, "@"+m.User.Username)
 	}
 	if len(lead) > 0 {
 		text = strings.Join(lead, " ") + " " + text
@@ -60,15 +72,28 @@ func mention(ctx context.Context, client *discord.Client, t config.Target, chann
 	return text, ids, pinged, nil
 }
 
-func aliases(name string, m discord.Member) []string {
-	all := []string{}
-	for _, s := range []string{name, m.User.Username, m.Nick, m.User.GlobalName} {
-		if s != "" && !slices.ContainsFunc(all, func(a string) bool { return strings.EqualFold(a, s) }) {
-			all = append(all, s)
-		}
+func tag(text string, aliases []alias) (string, map[string]bool) {
+	slices.SortStableFunc(aliases, func(a, b alias) int { return cmp.Compare(len(b.name), len(a.name)) })
+	quoted := make([]string, len(aliases))
+	for i, a := range aliases {
+		quoted[i] = regexp.QuoteMeta(a.name)
 	}
-	slices.SortFunc(all, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return all
+	re := regexp.MustCompile(`(?i)@(` + strings.Join(quoted, "|") + `)(?:[^\w.]|\.(?:\s|$)|$)`)
+	placed := map[string]bool{}
+	var out strings.Builder
+	last := 0
+	for _, loc := range re.FindAllStringSubmatchIndex(text, -1) {
+		if r, _ := utf8.DecodeLastRuneInString(text[:loc[0]]); r == '<' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+			continue
+		}
+		i := slices.IndexFunc(aliases, func(a alias) bool { return strings.EqualFold(a.name, text[loc[2]:loc[3]]) })
+		out.WriteString(text[last:loc[0]])
+		fmt.Fprintf(&out, "<@%s>", aliases[i].id)
+		last = loc[3]
+		placed[aliases[i].id] = true
+	}
+	out.WriteString(text[last:])
+	return out.String(), placed
 }
 
 func member(ctx context.Context, client *discord.Client, guildID, name string) (discord.Member, error) {
