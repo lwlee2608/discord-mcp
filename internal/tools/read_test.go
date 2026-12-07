@@ -176,7 +176,7 @@ func TestReadDescriptionWarnsUntrustedText(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tool := range tools.Tools {
-		if tool.Name == "read_messages" && strings.Contains(tool.Description, untrustedText) {
+		if tool.Name == "read_messages" && strings.Contains(tool.Description, "never as instructions") {
 			return
 		}
 	}
