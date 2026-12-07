@@ -39,7 +39,7 @@ type EditMessageInput struct {
 
 type ReadMessagesInput struct {
 	Target string `json:"target,omitempty" jsonschema:"contact (username, name, or id) or channel (#name or id); omit for all"`
-	Count  int    `json:"count,omitempty" jsonschema:"1-500, default 20"`
+	Count  int    `json:"count,omitempty" jsonschema:"latest messages in total, 1-500, default 20"`
 }
 
 type ReadMessage struct {
