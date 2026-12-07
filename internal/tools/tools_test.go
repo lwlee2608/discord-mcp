@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	token = "MTIzNDU2Nzg5MDEyMzQ1Njc4" + ".GfakeX." + "fake-test-token-not-real-0000000"
-	aliID = "111111111111111111"
+	token   = "MTIzNDU2Nzg5MDEyMzQ1Njc4" + ".GfakeX." + "fake-test-token-not-real-0000000"
+	aliID   = "111111111111111111"
+	guildID = "900000000000000001"
 )
 
 type fakeAPI struct {
@@ -35,6 +36,8 @@ type fakeAPI struct {
 	dms      map[string]string
 	history  map[string][]discord.Message
 	failRead map[string]bool
+	members  []discord.Member
+	failEdit string
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
@@ -71,6 +74,23 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 			_, _ = io.WriteString(w, f.failPost)
 		case len(parts) == 3 && parts[0] == "channels" && parts[2] == "messages":
 			_, _ = io.WriteString(w, `{"id":"888","channel_id":"`+parts[1]+`"}`)
+		case r.Method == http.MethodPatch && len(parts) == 4 && parts[0] == "channels" && f.failEdit != "":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, f.failEdit)
+		case r.Method == http.MethodPatch && len(parts) == 4 && parts[0] == "channels" && parts[2] == "messages":
+			_, _ = io.WriteString(w, `{"id":"`+parts[3]+`","channel_id":"`+parts[1]+`"}`)
+		case r.Method == http.MethodGet && len(parts) == 2 && parts[0] == "channels":
+			_, _ = io.WriteString(w, `{"id":"`+parts[1]+`","type":0,"guild_id":"`+guildID+`"}`)
+		case r.Method == http.MethodGet && len(parts) == 4 && parts[0] == "guilds" && parts[2] == "members" && parts[3] == "search":
+			_ = json.NewEncoder(w).Encode(f.search(r.URL.Query().Get("query")))
+		case r.Method == http.MethodGet && len(parts) == 4 && parts[0] == "guilds" && parts[2] == "members":
+			i := slices.IndexFunc(f.members, func(m discord.Member) bool { return m.User.ID == parts[3] })
+			if i < 0 {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = io.WriteString(w, `{"message":"Unknown Member","code":10007}`)
+				break
+			}
+			_ = json.NewEncoder(w).Encode(f.members[i])
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -87,6 +107,16 @@ func (f *fakeAPI) page(channelID string, q url.Values) []discord.Message {
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	return all[:min(limit, len(all))]
+}
+
+func (f *fakeAPI) search(query string) []discord.Member {
+	found := []discord.Member{}
+	for _, m := range f.members {
+		if strings.HasPrefix(strings.ToLower(m.User.Username), strings.ToLower(query)) || strings.HasPrefix(strings.ToLower(m.Nick), strings.ToLower(query)) {
+			found = append(found, m)
+		}
+	}
+	return found
 }
 
 func setup(t *testing.T, users ...config.User) (string, *fakeAPI) {

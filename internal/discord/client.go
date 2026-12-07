@@ -131,6 +131,8 @@ func (e *APIError) Error() string {
 	switch {
 	case e.CannotDM():
 		return "cannot DM this user: the bot must share a server with them, and their privacy settings must allow DMs from members of that server"
+	case e.Code == 50005:
+		return "the bot can edit only its own messages"
 	case e.Status == http.StatusTooManyRequests && e.RetryAfter == 0:
 		return "Discord rate limit; retry later"
 	case e.Status == http.StatusTooManyRequests:
@@ -189,12 +191,21 @@ type outgoing struct {
 
 type allowedMentions struct {
 	Parse []string `json:"parse"`
+	Users []string `json:"users,omitempty"`
 }
 
-func (c *Client) SendMessage(ctx context.Context, channelID, content string) (Message, error) {
+func newOutgoing(content string, ping []string) outgoing {
+	return outgoing{Content: content, AllowedMentions: allowedMentions{Parse: []string{}, Users: ping}}
+}
+
+func (c *Client) SendMessage(ctx context.Context, channelID, content string, ping []string) (Message, error) {
 	var m Message
-	body := outgoing{Content: content, AllowedMentions: allowedMentions{Parse: []string{}}}
-	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", body, &m)
+	return m, c.do(ctx, http.MethodPost, "/channels/"+url.PathEscape(channelID)+"/messages", newOutgoing(content, ping), &m)
+}
+
+func (c *Client) EditMessage(ctx context.Context, channelID, messageID, content string, ping []string) (Message, error) {
+	var m Message
+	return m, c.do(ctx, http.MethodPatch, "/channels/"+url.PathEscape(channelID)+"/messages/"+url.PathEscape(messageID), newOutgoing(content, ping), &m)
 }
 
 func (c *Client) React(ctx context.Context, channelID, messageID, emoji string, remove bool) error {

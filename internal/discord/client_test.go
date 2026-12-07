@@ -27,7 +27,7 @@ func TestSendMessageHeadersAndBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	msg, err := NewClient(token, srv.URL, "v1.2.3").SendMessage(context.Background(), "55", "hello")
+	msg, err := NewClient(token, srv.URL, "v1.2.3").SendMessage(context.Background(), "55", "hello", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestSendDoesNotLeakToken(t *testing.T) {
 		{token + "\n", closed.URL},
 		{token, redirect.URL},
 	} {
-		_, err := NewClient(tc.token, tc.url, "test").SendMessage(context.Background(), "1", "hi")
+		_, err := NewClient(tc.token, tc.url, "test").SendMessage(context.Background(), "1", "hi", nil)
 		if err == nil {
 			t.Fatal("expected error")
 		}
