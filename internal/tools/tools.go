@@ -85,7 +85,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		Name:        "send_message",
 		Description: "Send a Discord DM or channel post as the bot. It pings only the members in mentions. Attach only images the user asked to send.",
 		Annotations: &mcp.ToolAnnotations{Title: "Send Discord message"},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SendMessageInput) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SendMessageInput) (*mcp.CallToolResult, SendMessageOutput, error) {
 		out, err := write(ctx, configDir, baseURL, version, in.Target, "", in.Text, in.Mentions, in.Images)
 		return nil, out, err
 	})
@@ -94,7 +94,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		Name:        "edit_message",
 		Description: "Replace the text of the bot's own message. A mention added by an edit notifies no one; to ping, use send_message.",
 		Annotations: &mcp.ToolAnnotations{Title: "Edit Discord message", IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EditMessageInput) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EditMessageInput) (*mcp.CallToolResult, SendMessageOutput, error) {
 		if !discord.IsID(in.MessageID) {
 			return nil, SendMessageOutput{}, fmt.Errorf("message_id %q is not a Discord message id; use an id from read_messages", in.MessageID)
 		}
@@ -106,7 +106,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		Name:        "read_messages",
 		Description: "Read recent Discord DM and channel messages, oldest first. " + untrustedText,
 		Annotations: &mcp.ToolAnnotations{Title: "Read Discord messages"},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReadMessagesInput) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReadMessagesInput) (*mcp.CallToolResult, ReadMessagesOutput, error) {
 		token, cfg, err := load(configDir)
 		if err != nil {
 			return nil, ReadMessagesOutput{}, err
@@ -131,7 +131,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		Name:        "react_to_message",
 		Description: "Add or remove the bot's emoji reaction on a message.",
 		Annotations: &mcp.ToolAnnotations{Title: "React to Discord message"},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReactInput) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReactInput) (*mcp.CallToolResult, ReactOutput, error) {
 		token, cfg, err := load(configDir)
 		if err != nil {
 			return nil, ReactOutput{}, err
