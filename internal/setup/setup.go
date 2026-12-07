@@ -12,7 +12,7 @@ import (
 	"github.com/lwlee2608/discord-mcp/internal/secret"
 )
 
-const permissions = "68672"
+const permissions = "101440"
 
 type Options struct {
 	ConfigDir string

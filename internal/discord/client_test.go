@@ -27,7 +27,7 @@ func TestSendMessageHeadersAndBody(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	msg, err := NewClient(token, srv.URL, "v1.2.3").SendMessage(context.Background(), "55", "hello", nil)
+	msg, err := NewClient(token, srv.URL, "v1.2.3").SendMessage(context.Background(), "55", "hello", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +45,39 @@ func TestSendMessageHeadersAndBody(t *testing.T) {
 	}
 }
 
+func TestSendMessageUploadsFiles(t *testing.T) {
+	var contentType, payload string
+	parts := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		contentType = r.Header.Get("Content-Type")
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Error(err)
+		}
+		payload = r.FormValue("payload_json")
+		for field, files := range r.MultipartForm.File {
+			f, _ := files[0].Open()
+			data, _ := io.ReadAll(f)
+			parts[field] = files[0].Filename + ":" + string(data)
+		}
+		_, _ = io.WriteString(w, `{"id":"9","channel_id":"55"}`)
+	}))
+	defer srv.Close()
+
+	files := []File{{Name: "a.png", Data: []byte("one")}, {Name: "b.gif", Data: []byte("two")}}
+	if _, err := NewClient(token, srv.URL, "test").SendMessage(context.Background(), "55", "", []string{"7"}, files); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(contentType, "multipart/form-data") {
+		t.Errorf("Content-Type = %q", contentType)
+	}
+	if payload != `{"content":"","allowed_mentions":{"parse":[],"users":["7"]}}` {
+		t.Errorf("payload_json = %s", payload)
+	}
+	if len(parts) != 2 || parts["files[0]"] != "a.png:one" || parts["files[1]"] != "b.gif:two" {
+		t.Errorf("files = %v", parts)
+	}
+}
+
 func TestSendErrors(t *testing.T) {
 	cases := []struct {
 		status int
@@ -58,6 +91,8 @@ func TestSendErrors(t *testing.T) {
 		{429, "3", `<html>Too Many Requests</html>`, "retry in 3.0 seconds"},
 		{429, "", `<html>Too Many Requests</html>`, "retry later"},
 		{502, "", `<html>bad gateway</html>`, "HTTP 502"},
+		{413, "", `<html>Request Entity Too Large</html>`, "images are too large"},
+		{400, "", `{"code":40005,"message":"Request entity too large"}`, "images are too large"},
 		{404, "", `{"code":10013,"message":"Unknown User"}`, "Unknown User"},
 	}
 	for _, tc := range cases {
@@ -90,7 +125,7 @@ func TestSendDoesNotLeakToken(t *testing.T) {
 		{token + "\n", closed.URL},
 		{token, redirect.URL},
 	} {
-		_, err := NewClient(tc.token, tc.url, "test").SendMessage(context.Background(), "1", "hi", nil)
+		_, err := NewClient(tc.token, tc.url, "test").SendMessage(context.Background(), "1", "hi", nil, nil)
 		if err == nil {
 			t.Fatal("expected error")
 		}

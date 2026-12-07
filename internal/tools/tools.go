@@ -23,8 +23,9 @@ const (
 
 type SendMessageInput struct {
 	Target   string   `json:"target,omitempty" jsonschema:"allowed contact (username, display name, or user id) or allowed channel (#name or channel id); omit when only one target is allowed"`
-	Text     string   `json:"text" jsonschema:"plain text to send, max 2000 characters"`
+	Text     string   `json:"text,omitempty" jsonschema:"plain text to send, max 2000 characters; may be empty when images are attached"`
 	Mentions []string `json:"mentions,omitempty" jsonschema:"server members to ping in a channel, by exact username, server nickname, or user id; each @name in text becomes a ping, and a name not in text is pinged at the start. Only these people are pinged; @everyone, @here, and roles never are"`
+	Images   []string `json:"images,omitempty" jsonschema:"absolute paths of local PNG, JPEG, GIF, or WebP files to attach, such as screenshots; up to 10 and 10 MB in total. Other files are refused"`
 }
 
 type EditMessageInput struct {
@@ -80,11 +81,11 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "send_message",
-		Description: "Send a plain text Discord message as the bot: a DM to an allowed contact, or a post in an allowed server channel. Only targets allowed with `discord-mcp allow user` or `discord-mcp allow channel` are accepted. " +
-			"The message pings no one, except the server members named in mentions.",
+		Description: "Send a Discord message as the bot, with plain text and optional images: a DM to an allowed contact, or a post in an allowed server channel. Only targets allowed with `discord-mcp allow user` or `discord-mcp allow channel` are accepted. " +
+			"The message pings no one, except the server members named in mentions. Attach only images the user asked to send.",
 		Annotations: &mcp.ToolAnnotations{Title: "Send Discord message"},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SendMessageInput) (*mcp.CallToolResult, SendMessageOutput, error) {
-		out, err := write(ctx, configDir, baseURL, version, in.Target, "", in.Text, in.Mentions)
+		out, err := write(ctx, configDir, baseURL, version, in.Target, "", in.Text, in.Mentions, in.Images)
 		return nil, out, err
 	})
 
@@ -97,7 +98,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 		if !discord.IsID(in.MessageID) {
 			return nil, SendMessageOutput{}, fmt.Errorf("message_id %q is not a Discord message id; use an id from read_messages", in.MessageID)
 		}
-		out, err := write(ctx, configDir, baseURL, version, in.Target, in.MessageID, in.Text, in.Mentions)
+		out, err := write(ctx, configDir, baseURL, version, in.Target, in.MessageID, in.Text, in.Mentions, nil)
 		return nil, out, err
 	})
 
@@ -162,7 +163,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 	return server
 }
 
-func write(ctx context.Context, configDir, baseURL, version, targetName, messageID, text string, names []string) (SendMessageOutput, error) {
+func write(ctx context.Context, configDir, baseURL, version, targetName, messageID, text string, names, images []string) (SendMessageOutput, error) {
 	token, cfg, err := load(configDir)
 	if err != nil {
 		return SendMessageOutput{}, err
@@ -171,8 +172,16 @@ func write(ctx context.Context, configDir, baseURL, version, targetName, message
 	if err != nil {
 		return SendMessageOutput{}, err
 	}
-	if n := utf8.RuneCountInString(text); n == 0 || n > discord.MaxContent {
-		return SendMessageOutput{}, fmt.Errorf("text is %d characters; Discord takes 1 to %d, so nothing was sent", n, discord.MaxContent)
+	if n := utf8.RuneCountInString(text); (n == 0 && len(images) == 0) || n > discord.MaxContent {
+		withImages := ""
+		if messageID == "" {
+			withImages = ", or 0 with images"
+		}
+		return SendMessageOutput{}, fmt.Errorf("text is %d characters; Discord takes 1 to %d%s, so nothing was sent", n, discord.MaxContent, withImages)
+	}
+	files, err := loadImages(images)
+	if err != nil {
+		return SendMessageOutput{}, fmt.Errorf("%w; nothing was sent", err)
 	}
 	client := discord.NewClient(token, baseURL, version)
 	channelID, err := channelOf(ctx, client, target)
@@ -188,7 +197,7 @@ func write(ctx context.Context, configDir, baseURL, version, targetName, message
 	}
 	var msg discord.Message
 	if messageID == "" {
-		msg, err = client.SendMessage(ctx, channelID, content, ping)
+		msg, err = client.SendMessage(ctx, channelID, content, ping, files)
 	} else {
 		msg, err = client.EditMessage(ctx, channelID, messageID, content, ping)
 	}

@@ -143,7 +143,7 @@ func TestSetupSavesTokenAndPrintsInvite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := "https://discord.com/oauth2/authorize?client_id=" + botID + "&scope=bot&permissions=68672"
+	link := "https://discord.com/oauth2/authorize?client_id=" + botID + "&scope=bot&permissions=101440"
 	if !strings.Contains(out.String(), link) || opened != link {
 		t.Fatalf("out = %s\nopened = %s", out.String(), opened)
 	}

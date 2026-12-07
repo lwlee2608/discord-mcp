@@ -1,7 +1,7 @@
 {
   "name": "discord-mcp",
-  "description": "Send, read, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels. Run /discord-mcp:discord-setup first.",
-  "version": "0.1.1",
+  "description": "Send text and images, read, and react to Discord messages through your own bot, in DMs with allowed people and in allowed server channels. Run /discord-mcp:discord-setup first.",
+  "version": "0.1.2",
   "author": { "name": "lwlee2608" },
   "repository": "https://github.com/lwlee2608/discord-mcp",
   "license": "MIT",
