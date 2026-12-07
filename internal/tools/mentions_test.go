@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -102,6 +103,17 @@ func TestSendMessageMentionAmbiguous(t *testing.T) {
 	f.members[1].Nick = "tboon"
 	res := connect(t, dir, f.srv.URL)("send_message", map[string]any{"target": "#general", "text": "hi", "mentions": []string{"tboon"}})
 	if !res.IsError || !strings.Contains(text(res), "matches more than one member") {
+		t.Fatalf("result = %v %s", res.IsError, text(res))
+	}
+}
+
+func TestSendMessageMentionSearchFull(t *testing.T) {
+	dir, f := channelSetup(t)
+	for i := range memberSearchLimit {
+		f.members = append(f.members, discord.Member{User: discord.User{ID: fmt.Sprintf("7%017d", i), Username: fmt.Sprintf("tboon%d", i)}})
+	}
+	res := connect(t, dir, f.srv.URL)("send_message", map[string]any{"target": "#general", "text": "hi", "mentions": []string{"tboon"}})
+	if !res.IsError || !strings.Contains(text(res), "use a user id") {
 		t.Fatalf("result = %v %s", res.IsError, text(res))
 	}
 }

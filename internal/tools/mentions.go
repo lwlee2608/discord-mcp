@@ -108,6 +108,9 @@ func member(ctx context.Context, client *discord.Client, guildID, name string) (
 	if err != nil {
 		return discord.Member{}, err
 	}
+	if len(found) >= memberSearchLimit {
+		return discord.Member{}, fmt.Errorf("%d or more members match %q, so another may share that name; use a user id", memberSearchLimit, name)
+	}
 	var exact []discord.Member
 	for _, m := range found {
 		if strings.EqualFold(m.User.Username, name) || strings.EqualFold(m.Nick, name) || strings.EqualFold(m.User.GlobalName, name) {
