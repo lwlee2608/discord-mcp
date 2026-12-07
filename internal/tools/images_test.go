@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/lwlee2608/discord-mcp/internal/config"
@@ -62,6 +63,10 @@ func TestSendMessageImageRejects(t *testing.T) {
 	if err := os.Truncate(half, maxImageBytes/2+1); err != nil {
 		t.Fatal(err)
 	}
+	fifo := filepath.Join(t.TempDir(), "pipe.png")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	shot := writeFile(t, "shot.png", pngData)
 	eleven := make([]string, 11)
 	for i := range eleven {
@@ -77,6 +82,7 @@ func TestSendMessageImageRejects(t *testing.T) {
 		{"relative path", []string{"shot.png"}, "is not an absolute path"},
 		{"missing", []string{filepath.Join(t.TempDir(), "gone.png")}, "no such file"},
 		{"directory", []string{t.TempDir()}, "is not a file"},
+		{"named pipe", []string{fifo}, "is not a file"},
 		{"too many", eleven, "11 images"},
 		{"too large", []string{large}, "over 10 MB in total"},
 		{"too large in total", []string{half, half}, "over 10 MB in total"},

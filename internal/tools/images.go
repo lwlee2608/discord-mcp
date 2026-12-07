@@ -44,6 +44,11 @@ func readImage(path string, budget int) ([]byte, error) {
 	if !filepath.IsAbs(path) {
 		return nil, fmt.Errorf("image %q is not an absolute path", path)
 	}
+	if info, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("image %q: %w", path, err)
+	} else if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("image %q is not a file", path)
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("image %q: %w", path, err)
