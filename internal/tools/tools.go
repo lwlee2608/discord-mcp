@@ -32,7 +32,7 @@ type SendMessageInput struct {
 
 type EditMessageInput struct {
 	Target    string   `json:"target,omitempty" jsonschema:"target_id from read_messages; omit if only one is allowed"`
-	MessageID string   `json:"message_id" jsonschema:"id of a bot message"`
+	MessageID string   `json:"message_id" jsonschema:"id of the bot's own message"`
 	Text      string   `json:"text" jsonschema:"max 2000 characters"`
 	Mentions  []string `json:"mentions,omitempty" jsonschema:"channel members to tag, by username, server nickname, or id"`
 }
@@ -92,7 +92,7 @@ func NewServer(configDir, baseURL, version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "edit_message",
-		Description: "Replace the text of a bot message. A mention added by an edit notifies no one; to ping, use send_message.",
+		Description: "Replace the text of the bot's own message. A mention added by an edit notifies no one; to ping, use send_message.",
 		Annotations: &mcp.ToolAnnotations{Title: "Edit Discord message", IdempotentHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EditMessageInput) (*mcp.CallToolResult, any, error) {
 		if !discord.IsID(in.MessageID) {
