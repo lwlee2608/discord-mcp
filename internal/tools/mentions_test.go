@@ -46,7 +46,7 @@ func TestSendMessageMentions(t *testing.T) {
 		{"same person twice", "@tboon", []string{"tboon", tboonID}, "<@" + tboonID + ">", tboonID},
 		{"@everyone in text stays inert", "@everyone @tboon", []string{"tboon"}, "@everyone <@" + tboonID + ">", tboonID},
 		{"longer non-ASCII word stays text", "@TBé", []string{"tb"}, "<@" + tbID + "> @TBé", tbID},
-		{"sentence period","thanks @tboon.", []string{"tboon"}, "thanks <@" + tboonID + ">.", tboonID},
+		{"sentence period", "thanks @tboon.", []string{"tboon"}, "thanks <@" + tboonID + ">.", tboonID},
 		{"raw tag by id", "hi <@" + tboonID + "> there", []string{tboonID}, "hi <@" + tboonID + "> there", tboonID},
 		{"id in text", "hi @" + tboonID, []string{tboonID}, "hi <@" + tboonID + ">", tboonID},
 		{"email stays text", "mail x@tboon_", []string{"tboon"}, "<@" + tboonID + "> mail x@tboon_", tboonID},
